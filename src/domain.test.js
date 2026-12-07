@@ -1020,3 +1020,19 @@ test("Metabase avec le Matrice ID : même matrice = même version, quelle que so
   // Old 4-value entries still read.
   assert.equal(D.parseMetabase({ donnees: JSON.stringify({ AB123CD: ["MOV - 17", "17M3", "La Def", "2026-11-21"] }) }).get("AB123CD").matrice, "");
 });
+
+// ---------- export Excel des hayons (format du tableau de DHOLLIANDA) ----------
+test("Hayons : l'export Excel garde les colonnes de DHOLLIANDA et ne prend que l'à programmer et les RDV", () => {
+  const X = require("./hayon-excel.js");
+  const hayons = [{ plaque: "GW-404-LM", dernierControle: "2025-12-01" }, { plaque: "GS-775-RV", dernierControle: "2025-12-02" }, { plaque: "HG-699-QQ", dernierControle: "2026-11-17" }];
+  const demandes = [{ id: "a", service: "hayon", plaque: "GS-775-RV", date: "2026-12-10", statut: "confirmee", site: "Lille" }];
+  const rows = D.hayonFollowUp(hayons, demandes, "2026-12-07T15:00");
+  assert.deepEqual(X.HEADER, ["Immat", "exploitant", "Numéro de série", "Mec", "Véhicule", "Marque", "Date dernier contrôle", "Prochain contrôle", "Nb de jours", "Date rdv", "Etat", "Commentaires"]);
+  assert.deepEqual(X.pick(rows, "todo").map((r) => r.plaque), ["GW-404-LM", "GS-775-RV"]);
+  assert.equal(X.pick(rows, "all").length, 3);
+  const l = X.line(rows.find((r) => r.plaque === "GS-775-RV"));
+  assert.equal(l.immat, "GS775RV"); assert.equal(l.exploitant, "DRIVALIA"); assert.equal(l.rdv, "2026-12-10"); assert.equal(l.etat, "RDV POSÉ");
+  assert.equal(X.serial("2025-12-01"), 45992); assert.equal(X.sheetName("2026-12-07"), "DEC26");
+  const { bytes, count } = X.workbook(rows, { todayIso: "2026-12-07" });
+  assert.equal(count, 2); assert.equal(bytes[0], 0x50); assert.equal(bytes[1], 0x4b);
+});
