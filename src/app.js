@@ -3061,6 +3061,7 @@
     $("#hayonBadge").hidden = !urgent; $("#hayonBadge").textContent = urgent;
     $("#hyKicker").textContent = rows.length ? `${plural(rows.length, "véhicule")} · DHOLLIANDA` : "DHOLLIANDA · tous les 180 jours";
     $("#hy-paste-open").hidden = !state.canWrite || !rows.length;
+    $("#hy-export-open").hidden = !rows.length || !self.HayonExcel;
     $("#hy-kpis").innerHTML = rows.length ? HY_TILES.map((t) => {
       const n = rows.filter(t.test).length;
       return `<button type="button" class="hy-tile lv-${t.lv}" data-hy-filter="${t.id}" aria-pressed="${hy.filter === t.id}" ${n || hy.filter === t.id ? "" : "disabled"}>
@@ -3100,6 +3101,25 @@
     setTimeout(() => $("#hy-paste")?.focus(), 80);
   }
   $("#hy-paste-open").onclick = openHayonPaste;
+  // Export Excel au format du tableau de DHOLLIANDA (Fabian 2026-12-07) : pour l'outil « assistant parc ». Dates à jour à chaque export.
+  function openHayonExport() {
+    const all = hyRows(), n = (scope) => self.HayonExcel.pick(all, scope).length;
+    hy.open = "export";
+    teamSheet.open("Exporter en Excel", `<div class="hy-export-list">
+      <p class="hy-gsub">Même tableau que celui de DHOLLIANDA, avec les dates de l'appli à jour.</p>
+      <button type="button" class="hy-btn primary" data-hy-export="todo">${icon("download")}À programmer et RDV posés (${n("todo")})</button>
+      <button type="button" class="hy-btn" data-hy-export="all">${icon("download")}Tous les véhicules suivis (${n("all")})</button></div>`, { cls: "hy-sheet-b side-sheet", closed: () => (hy.open = null) });
+  }
+  $("#hy-export-open").onclick = openHayonExport;
+  teamSheet.body.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-hy-export]");
+    if (!b) return;
+    const day = today(), scope = b.dataset.hyExport;
+    const { bytes, count } = self.HayonExcel.workbook(hyRows(), { todayIso: day, metabase: state.metabase, scope });
+    const type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    saveBlob(Promise.resolve(new Blob([bytes], { type })), `hayons-${scope === "all" ? "tous" : "a-faire"}-${day}.xlsx`);
+    teamSheet.close(); toast(`Excel de ${plural(count, "véhicule")} téléchargé`);
+  });
   teamSheet.body.addEventListener("input", (e) => {
     if (e.target.id !== "hy-paste") return;
     const list = D.parseHayonList(e.target.value);
