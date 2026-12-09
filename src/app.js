@@ -760,7 +760,7 @@
     input.focus(); input.setSelectionRange(input.value.length, input.value.length);
   });
   $("#svcSeg").innerHTML = D.SERVICES.map((s, i) => `<label><input type="radio" name="svc" id="svc-${s.id}" value="${s.id}" ${i === 0 ? "checked" : ""}><span>${s.label}</span></label>`).join("");
-  $("#washSeg").innerHTML = D.WASH_KINDS.map((k, i) => `<label><input type="radio" name="wash" id="wash-${k.id}" value="${k.id}" ${i === 0 ? "checked" : ""}><span>${k.label.replace("Lavage ", "")}</span></label>`).join("");
+  $("#washSeg").innerHTML = D.ASKED_WASH_KINDS.map((k, i) => `<label><input type="radio" name="wash" id="wash-${k.id}" value="${k.id}" ${i === 0 ? "checked" : ""}><span>${k.label.replace("Lavage ", "")}</span></label>`).join("");
 
   // ================= team sheet: a card over the screen (bottom on phone, right-hand panel on computer) =================
   // Same look as the providers' sheets (.presta-sheet). Built once; open() swaps its content. Drag the grabber down to close.
@@ -831,7 +831,7 @@
   function planAnswer(d) {
     const r = d.retour;
     if (!r?.etat || r.etat === "confirme") return null;
-    const tone = r.etat === "fait" ? "ok" : r.etat === "autre-date" ? "todo" : "bad";
+    const tone = D.donePartOf(d) ? "todo" : r.etat === "fait" ? "ok" : r.etat === "autre-date" ? "todo" : "bad";
     return { tone, text: D.answerSummary(r), unseen: !r.vu };
   }
   const openProblemsOf = (d) => D.openProblems(D.problemsOfRequest(state.problems || [], d.id));
@@ -948,7 +948,10 @@
     const answer = planAnswer(d);
     const problems = D.problemsOfRequest(state.problems || [], d.id);
     const photos = D.isWindshield(d) ? modelPhotos(d).slice(0, 3) : [];
-    const price = d.prixHT != null && d.prixHT !== "" ? D.euros(Number(d.prixHT)) + " HT" : "";
+    const part = D.donePartOf(d);
+    const partPrice = part ? D.donePrice(d, pricesOf(d.prestataireId || D.providerId(d.prestataire))) : null;
+    const price = part ? `${partPrice != null ? D.euros(partPrice) + " HT" : "Prix « " + part.label.toLowerCase() + " » à entrer dans Tarifs"}${d.prixHT != null ? `<br><span>au lieu de ${D.euros(Number(d.prixHT))} (complet demandé)</span>` : ""}`
+      : d.prixHT != null && d.prixHT !== "" ? D.euros(Number(d.prixHT)) + " HT" : "";
     const line = (label, value) => (value ? `<div class="plan-kv"><dt>${label}</dt><dd>${value}</dd></div>` : "");
     const address = d.adresse || D.siteAddress(state.sites, d.site);
     const answerBox = answer || d.retour?.etat === "confirme" ? `<section class="plan-box ${answer?.tone || "mid"}">
@@ -970,7 +973,7 @@
         ${line("Prestataire", esc(d.prestataire || ""))}
         ${line(d.service === "intervention" ? "À faire" : "", esc(d.tache || ""))}
         ${line("Note", esc(d.notes || ""))}
-        ${line("Prix", esc(price))}
+        ${line("Prix", price)}
       </dl>
       ${photos.length ? `<div class="plan-photos">${photos.map((ph) => `<img src="${safeImageSrc(ph.thumb)}" data-zoom="${esc(ph.key)}" alt="Pare-brise ${esc(d.plaque)}">`).join("")}</div>` : ""}
       ${steps}
@@ -3323,9 +3326,10 @@
     const problems = D.openProblems(state.problems).map(problemItem);
     return {
       problems: problems.filter((it) => it.kind === "p"),
-      decide: answers.filter((it) => RET_DECIDE.includes(it.d.retour.etat)),
+      // A wash done halfway is to decide too: the other half may have to be planned again.
+      decide: answers.filter((it) => RET_DECIDE.includes(it.d.retour.etat) || D.donePartOf(it.d)),
       field: problems.filter((it) => it.kind === "f"),
-      info: answers.filter((it) => !RET_DECIDE.includes(it.d.retour.etat)),
+      info: answers.filter((it) => !RET_DECIDE.includes(it.d.retour.etat) && !D.donePartOf(it.d)),
     };
   }
   const isRetDone = (it) => (it.kind === "d" ? !!it.d.retour.vu : it.p.statut === "traite");
@@ -3337,9 +3341,10 @@
     if (it.kind === "d") {
       const r = d.retour;
       const what = r.etat === "autre-date" ? `Propose le ${D.shortDate(r.date)}${r.debut ? " à " + hourLabel(r.debut) : ""}`
-        : r.etat === "fait" ? "Passage fait" : D.answerOf(r.etat)?.label || r.etat;
+        : D.donePartOf(d) ? `Fait à moitié · ${D.donePartOf(d).label.toLowerCase()}` : r.etat === "fait" ? "Passage fait" : D.answerOf(r.etat)?.label || r.etat;
       const acts = done ? [{ act: "unseen", label: "Remettre à traiter" }]
         : r.etat === "autre-date" ? [{ act: "accept", label: `Accepter le ${D.shortDate(r.date)}`, primary: true }, { act: "seen", label: "Vu" }]
+        : D.donePartOf(d) ? [{ act: "replan", label: `Replanifier l'${D.donePartOf(d).id === "exterieur" ? "intérieur" : "extérieur"}`, primary: true }, { act: "seen", label: "Vu" }]
         : RET_DECIDE.includes(r.etat) ? [{ act: "replan", label: "Replanifier", primary: true }, { act: "seen", label: "Vu" }]
         : [{ act: "seen", label: "Vu" }];
       return { art: RET_ART[r.etat] || "ret-fait", kind: "Réponse à une demande", what, note: r.note || "", who: d.prestataire, plate: d.plaque, job, d, photos: r.preuve ? [r.preuve] : [], acts,
@@ -3387,7 +3392,7 @@
     return `<div class="ret-sheet wash-sheet" data-wash-key="${esc(it.key)}">
       <dl class="ret-sh-info">${rows.map(([k, val]) => `<div><dt>${k}</dt><dd>${val}</dd></div>`).join("")}</dl>
       <div class="wash-pick"><p class="sheet-label">Quand</p>${seg("washDay", [[today(), "Aujourd'hui"], [D.addDays(today(), 1), "Demain"]])}</div>
-      <div class="wash-pick"><p class="sheet-label">Lavage</p>${seg("washKind", D.WASH_KINDS.map((k) => [k.id, k.label.replace("Lavage ", "")]).map(([v, l]) => [v, l.charAt(0).toUpperCase() + l.slice(1)]))}</div>
+      <div class="wash-pick"><p class="sheet-label">Lavage</p>${seg("washKind", D.ASKED_WASH_KINDS.map((k) => [k.id, k.label.replace("Lavage ", "")]).map(([v, l]) => [v, l.charAt(0).toUpperCase() + l.slice(1)]))}</div>
       <div class="ret-sh-acts">${retBtn({ act: "wash-ok", label: "Valider le lavage", primary: true, check: true }, it.key)}</div>
     </div>`;
   }

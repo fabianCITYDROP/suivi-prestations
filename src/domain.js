@@ -149,7 +149,9 @@
   // ---------- labels ----------
   const serviceOf = (id) => SERVICES.find((s) => s.id === id) || SERVICES[0];
   // A wash is complete (outside and inside) unless the request says inside only; each has its own price.
-  const WASH_KINDS = [{ id: "complet", label: "Lavage complet" }, { id: "interieur", label: "Lavage intérieur" }];
+  // « Lavage extérieur » is never asked in the form: it only prices a complete wash done halfway (outside only).
+  const WASH_KINDS = [{ id: "complet", label: "Lavage complet" }, { id: "interieur", label: "Lavage intérieur" }, { id: "exterieur", label: "Lavage extérieur", notAsked: true }];
+  const ASKED_WASH_KINDS = WASH_KINDS.filter((k) => !k.notAsked);
   const washKindOf = (d) => WASH_KINDS.find((k) => k.id === d.formule) || WASH_KINDS[0];
   const isWash = (d) => d.service === "lavage";
   const jobLabel = (d) => (isWash(d) ? washKindOf(d).label : serviceOf(d.service).label);
@@ -730,6 +732,15 @@
     { id: "erreur", label: "« Fait » annulé : erreur de véhicule", team: "a annulé son « fait » sur" },
   ];
   const answerOf = (id) => ANSWERS.find((a) => a.id === id) || null;
+  // A complete wash done halfway (Fabian, 2026-12-09): the provider says which half, the team sees it and the price follows.
+  const DONE_PARTS = [{ id: "exterieur", label: "Extérieur seulement" }, { id: "interieur", label: "Intérieur seulement" }];
+  const donePartOf = (d) => (d?.service === "lavage" && d.retour?.etat === "fait" && DONE_PARTS.find((p) => p.id === d.retour.partie)) || null;
+  const canBeHalfDone = (d) => d?.service === "lavage" && washKindOf(d).id === "complet";
+  // Price of what was really done: the half's own price when the wash was done halfway, else the frozen price.
+  function donePrice(d, prices) {
+    const part = donePartOf(d);
+    return part ? priceFor(prices, { ...d, formule: part.id }) : d.prixHT ?? null;
+  }
   // A request shows on the provider's screen as soon as it is saved: the app is the channel,
   // the WhatsApp message is optional. Only cancelled requests are hidden.
   const isForProvider = (d) => d.statut !== "annulee";
@@ -759,7 +770,9 @@
   function answerSummary(r) {
     if (!r) return "";
     const when = r.date ? ` : ${shortDate(r.date)}${r.debut ? " à " + hourLabel(r.debut) : ""}` : "";
-    return `${answerOf(r.etat)?.label || r.etat}${when}${r.note ? ` – ${r.note}` : ""}`;
+    const part = r.etat === "fait" && DONE_PARTS.find((p) => p.id === r.partie);
+    const label = part ? `Fait à moitié : ${part.label.toLowerCase()}` : answerOf(r.etat)?.label || r.etat;
+    return `${label}${when}${r.note ? ` – ${r.note}` : ""}`;
   }
   // What the team's app writes when it sees a provider answer it has not applied yet (closes the request automatically).
   function statusFromAnswer(d) {
@@ -1287,7 +1300,7 @@
     lastDay, isMultiDay, isAvailableOn, availabilityLabel,
     plateKey, normalizePlate, platesInText, replyPlates, PLATE_SEARCH_MIN, plateLookup, isFullPlate,
     fleetLabel, fleetIndex, modelKey, uniqueModels, baseModel, fleetBases, fleetVariants, normalizeSites, siteAddress, parseSiteList, mergeSites,
-    serviceOf, WASH_KINDS, washKindOf, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
+    serviceOf, WASH_KINDS, ASKED_WASH_KINDS, washKindOf, DONE_PARTS, donePartOf, canBeHalfDone, donePrice, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
     groupBy, groupBySite, vehiclesOnDay, missingFields, statusTimestamps,
     requestMessage, duplicatePlates, dayListMessage, verificationMessage, whatsappLink, WHATSAPP_TARGETS, photoSheetLayout, squareSheetOptions,
     monthlyReport, invoiceLines, monthlySummaryMessage, EXPORT_HEADER, exportRow, toTsv, toCsv,

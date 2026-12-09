@@ -122,8 +122,9 @@ service cloud.firestore {
     // A provider answer: what was done, when, by whom; never the team's own marks (vu, applique).
     function validAnswer(r) {
       return r is map
-        && r.keys().hasOnly(['etat', 'at', 'par', 'note', 'date', 'debut', 'preuve', 'le'])
+        && r.keys().hasOnly(['etat', 'at', 'par', 'note', 'date', 'debut', 'preuve', 'le', 'partie'])
         && r.etat in ['confirme', 'fait', 'absent', 'autre-date', 'refuse', 'erreur']
+        && (!('partie' in r) || (r.etat == 'fait' && r.partie in ['exterieur', 'interieur']))
         && r.par == email();
     }
 

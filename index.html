@@ -2990,6 +2990,10 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 .plate-copied { position: fixed; z-index: 90; transform: translate(-50%, calc(-100% - 4px)) scale(.9); padding: 4px 9px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 600; letter-spacing: .01em; pointer-events: none; opacity: 0; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); transition: opacity .18s ease, transform .22s cubic-bezier(.2, .8, .2, 1); }
 .plate-copied.on { opacity: 1; transform: translate(-50%, calc(-100% - 8px)) scale(1); }
 @media (prefers-reduced-motion: reduce) { .plate:active, .plate.copied { transform: none; } .plate-copied, .plate-copied.on { transform: translate(-50%, calc(-100% - 8px)); } }
+
+/* « Ce qui a été fait » on a complete wash: Tout / Extérieur seul / Intérieur seul. */
+.part-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.part-chips .day-chip { text-transform: none; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -3693,7 +3697,9 @@ window.SUIVI_FIREBASE_CONFIG = {
   // ---------- labels ----------
   const serviceOf = (id) => SERVICES.find((s) => s.id === id) || SERVICES[0];
   // A wash is complete (outside and inside) unless the request says inside only; each has its own price.
-  const WASH_KINDS = [{ id: "complet", label: "Lavage complet" }, { id: "interieur", label: "Lavage intérieur" }];
+  // « Lavage extérieur » is never asked in the form: it only prices a complete wash done halfway (outside only).
+  const WASH_KINDS = [{ id: "complet", label: "Lavage complet" }, { id: "interieur", label: "Lavage intérieur" }, { id: "exterieur", label: "Lavage extérieur", notAsked: true }];
+  const ASKED_WASH_KINDS = WASH_KINDS.filter((k) => !k.notAsked);
   const washKindOf = (d) => WASH_KINDS.find((k) => k.id === d.formule) || WASH_KINDS[0];
   const isWash = (d) => d.service === "lavage";
   const jobLabel = (d) => (isWash(d) ? washKindOf(d).label : serviceOf(d.service).label);
@@ -4274,6 +4280,15 @@ window.SUIVI_FIREBASE_CONFIG = {
     { id: "erreur", label: "« Fait » annulé : erreur de véhicule", team: "a annulé son « fait » sur" },
   ];
   const answerOf = (id) => ANSWERS.find((a) => a.id === id) || null;
+  // A complete wash done halfway (Fabian, 2026-12-09): the provider says which half, the team sees it and the price follows.
+  const DONE_PARTS = [{ id: "exterieur", label: "Extérieur seulement" }, { id: "interieur", label: "Intérieur seulement" }];
+  const donePartOf = (d) => (d?.service === "lavage" && d.retour?.etat === "fait" && DONE_PARTS.find((p) => p.id === d.retour.partie)) || null;
+  const canBeHalfDone = (d) => d?.service === "lavage" && washKindOf(d).id === "complet";
+  // Price of what was really done: the half's own price when the wash was done halfway, else the frozen price.
+  function donePrice(d, prices) {
+    const part = donePartOf(d);
+    return part ? priceFor(prices, { ...d, formule: part.id }) : d.prixHT ?? null;
+  }
   // A request shows on the provider's screen as soon as it is saved: the app is the channel,
   // the WhatsApp message is optional. Only cancelled requests are hidden.
   const isForProvider = (d) => d.statut !== "annulee";
@@ -4303,7 +4318,9 @@ window.SUIVI_FIREBASE_CONFIG = {
   function answerSummary(r) {
     if (!r) return "";
     const when = r.date ? ` : ${shortDate(r.date)}${r.debut ? " à " + hourLabel(r.debut) : ""}` : "";
-    return `${answerOf(r.etat)?.label || r.etat}${when}${r.note ? ` – ${r.note}` : ""}`;
+    const part = r.etat === "fait" && DONE_PARTS.find((p) => p.id === r.partie);
+    const label = part ? `Fait à moitié : ${part.label.toLowerCase()}` : answerOf(r.etat)?.label || r.etat;
+    return `${label}${when}${r.note ? ` – ${r.note}` : ""}`;
   }
   // What the team's app writes when it sees a provider answer it has not applied yet (closes the request automatically).
   function statusFromAnswer(d) {
@@ -4831,7 +4848,7 @@ window.SUIVI_FIREBASE_CONFIG = {
     lastDay, isMultiDay, isAvailableOn, availabilityLabel,
     plateKey, normalizePlate, platesInText, replyPlates, PLATE_SEARCH_MIN, plateLookup, isFullPlate,
     fleetLabel, fleetIndex, modelKey, uniqueModels, baseModel, fleetBases, fleetVariants, normalizeSites, siteAddress, parseSiteList, mergeSites,
-    serviceOf, WASH_KINDS, washKindOf, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
+    serviceOf, WASH_KINDS, ASKED_WASH_KINDS, washKindOf, DONE_PARTS, donePartOf, canBeHalfDone, donePrice, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
     groupBy, groupBySite, vehiclesOnDay, missingFields, statusTimestamps,
     requestMessage, duplicatePlates, dayListMessage, verificationMessage, whatsappLink, WHATSAPP_TARGETS, photoSheetLayout, squareSheetOptions,
     monthlyReport, invoiceLines, monthlySummaryMessage, EXPORT_HEADER, exportRow, toTsv, toCsv,
@@ -6029,6 +6046,12 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
           <div class="day-chips">${nextDays(4).map((iso) => `<button type="button" class="day-chip" data-day="${iso}" aria-pressed="${dr.date === iso}">${esc(dayChip(iso))}</button>`).join("")}</div>
           <div class="day-row"><label><span>Autre jour</span><input type="date" class="sheet-input" data-date data-keep="adate" min="${today()}" value="${esc(dr.date || "")}"></label>
           <label><span>Heure <i>facultatif</i></span><input type="time" class="sheet-input" data-time data-keep="atime" step="900" value="${esc(dr.time || "")}"></label></div></fieldset>${note(false)}`;
+      else if (kind === "done" && D.canBeHalfDone(d)) {
+        // A complete wash done halfway: one tap says which half (Fabian, 2026-12-09). « Tout » stays the default.
+        const parts = [["", "Tout"], ...D.DONE_PARTS.map((p) => [p.id, p.label.replace("seulement", "seul")])];
+        fields = `<fieldset class="sheet-group part-set"><legend class="sheet-label">Ce qui a été fait</legend>
+          <div class="day-chips part-chips">${parts.map(([id, label]) => `<button type="button" class="day-chip" data-part="${id}" aria-pressed="${(dr.part || "") === id}">${esc(label)}</button>`).join("")}</div></fieldset>${note(false)}`;
+      }
       else fields = (a.text ? `<p class="sheet-sub">${a.text}</p>` : "") + note(false);
       const back = state.actFrom === d.id ? `<button type="button" class="sheet-back" data-veh="${esc(d.id)}">${icon("chev-l")}Retour au véhicule</button>` : "";
       return `<div class="act-sheet" data-asheet>${back}${veh}${fields}
@@ -6564,6 +6587,7 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
         if (b.dataset.act === "problem") setTimeout(() => sheetEl.querySelector("textarea[data-note]")?.focus({ preventScroll: true }), 380);
       }
       else if ((b = el("[data-day]"))) { state.draft.date = b.dataset.day; render(); }
+      else if ((b = el("[data-part]"))) { state.draft.part = b.dataset.part; render(); }
       else if ((b = el("[data-photo-remove]"))) { (state.draft.photos || []).splice(Number(b.dataset.photoRemove), 1); render(); }
       else if ((b = el("[data-asend]"))) sendAct();
     });
@@ -6578,7 +6602,7 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
       if (kind === "problem") { const typed = { ...dr }; closeSheet(); return sendProblem(d, note, typed); }
       if (kind === "undo") { closeSheet(); return undoDone(d, note); }
       closeSheet();
-      if (kind === "done") return finishDone(d, withNote);
+      if (kind === "done") return finishDone(d, { ...withNote, ...(dr.part && D.canBeHalfDone(d) ? { partie: dr.part } : {}) });
       if (kind === "absent") send(d, { etat: "absent", ...withNote }, "L'équipe est prévenue");
       else if (kind === "refuse") send(d, { etat: "refuse", ...withNote }, "L'équipe est prévenue");
       else if (kind === "date") send(d, { etat: "autre-date", date: dr.date, ...(dr.time ? { debut: dr.time } : {}), ...withNote }, "Date proposée à l'équipe");
@@ -7575,7 +7599,7 @@ function page(texte) {
     input.focus(); input.setSelectionRange(input.value.length, input.value.length);
   });
   $("#svcSeg").innerHTML = D.SERVICES.map((s, i) => `<label><input type="radio" name="svc" id="svc-${s.id}" value="${s.id}" ${i === 0 ? "checked" : ""}><span>${s.label}</span></label>`).join("");
-  $("#washSeg").innerHTML = D.WASH_KINDS.map((k, i) => `<label><input type="radio" name="wash" id="wash-${k.id}" value="${k.id}" ${i === 0 ? "checked" : ""}><span>${k.label.replace("Lavage ", "")}</span></label>`).join("");
+  $("#washSeg").innerHTML = D.ASKED_WASH_KINDS.map((k, i) => `<label><input type="radio" name="wash" id="wash-${k.id}" value="${k.id}" ${i === 0 ? "checked" : ""}><span>${k.label.replace("Lavage ", "")}</span></label>`).join("");
 
   // ================= team sheet: a card over the screen (bottom on phone, right-hand panel on computer) =================
   // Same look as the providers' sheets (.presta-sheet). Built once; open() swaps its content. Drag the grabber down to close.
@@ -7646,7 +7670,7 @@ function page(texte) {
   function planAnswer(d) {
     const r = d.retour;
     if (!r?.etat || r.etat === "confirme") return null;
-    const tone = r.etat === "fait" ? "ok" : r.etat === "autre-date" ? "todo" : "bad";
+    const tone = D.donePartOf(d) ? "todo" : r.etat === "fait" ? "ok" : r.etat === "autre-date" ? "todo" : "bad";
     return { tone, text: D.answerSummary(r), unseen: !r.vu };
   }
   const openProblemsOf = (d) => D.openProblems(D.problemsOfRequest(state.problems || [], d.id));
@@ -7763,7 +7787,10 @@ function page(texte) {
     const answer = planAnswer(d);
     const problems = D.problemsOfRequest(state.problems || [], d.id);
     const photos = D.isWindshield(d) ? modelPhotos(d).slice(0, 3) : [];
-    const price = d.prixHT != null && d.prixHT !== "" ? D.euros(Number(d.prixHT)) + " HT" : "";
+    const part = D.donePartOf(d);
+    const partPrice = part ? D.donePrice(d, pricesOf(d.prestataireId || D.providerId(d.prestataire))) : null;
+    const price = part ? `${partPrice != null ? D.euros(partPrice) + " HT" : "Prix « " + part.label.toLowerCase() + " » à entrer dans Tarifs"}${d.prixHT != null ? `<br><span>au lieu de ${D.euros(Number(d.prixHT))} (complet demandé)</span>` : ""}`
+      : d.prixHT != null && d.prixHT !== "" ? D.euros(Number(d.prixHT)) + " HT" : "";
     const line = (label, value) => (value ? `<div class="plan-kv"><dt>${label}</dt><dd>${value}</dd></div>` : "");
     const address = d.adresse || D.siteAddress(state.sites, d.site);
     const answerBox = answer || d.retour?.etat === "confirme" ? `<section class="plan-box ${answer?.tone || "mid"}">
@@ -7785,7 +7812,7 @@ function page(texte) {
         ${line("Prestataire", esc(d.prestataire || ""))}
         ${line(d.service === "intervention" ? "À faire" : "", esc(d.tache || ""))}
         ${line("Note", esc(d.notes || ""))}
-        ${line("Prix", esc(price))}
+        ${line("Prix", price)}
       </dl>
       ${photos.length ? `<div class="plan-photos">${photos.map((ph) => `<img src="${safeImageSrc(ph.thumb)}" data-zoom="${esc(ph.key)}" alt="Pare-brise ${esc(d.plaque)}">`).join("")}</div>` : ""}
       ${steps}
@@ -10138,9 +10165,10 @@ function page(texte) {
     const problems = D.openProblems(state.problems).map(problemItem);
     return {
       problems: problems.filter((it) => it.kind === "p"),
-      decide: answers.filter((it) => RET_DECIDE.includes(it.d.retour.etat)),
+      // A wash done halfway is to decide too: the other half may have to be planned again.
+      decide: answers.filter((it) => RET_DECIDE.includes(it.d.retour.etat) || D.donePartOf(it.d)),
       field: problems.filter((it) => it.kind === "f"),
-      info: answers.filter((it) => !RET_DECIDE.includes(it.d.retour.etat)),
+      info: answers.filter((it) => !RET_DECIDE.includes(it.d.retour.etat) && !D.donePartOf(it.d)),
     };
   }
   const isRetDone = (it) => (it.kind === "d" ? !!it.d.retour.vu : it.p.statut === "traite");
@@ -10152,9 +10180,10 @@ function page(texte) {
     if (it.kind === "d") {
       const r = d.retour;
       const what = r.etat === "autre-date" ? `Propose le ${D.shortDate(r.date)}${r.debut ? " à " + hourLabel(r.debut) : ""}`
-        : r.etat === "fait" ? "Passage fait" : D.answerOf(r.etat)?.label || r.etat;
+        : D.donePartOf(d) ? `Fait à moitié · ${D.donePartOf(d).label.toLowerCase()}` : r.etat === "fait" ? "Passage fait" : D.answerOf(r.etat)?.label || r.etat;
       const acts = done ? [{ act: "unseen", label: "Remettre à traiter" }]
         : r.etat === "autre-date" ? [{ act: "accept", label: `Accepter le ${D.shortDate(r.date)}`, primary: true }, { act: "seen", label: "Vu" }]
+        : D.donePartOf(d) ? [{ act: "replan", label: `Replanifier l'${D.donePartOf(d).id === "exterieur" ? "intérieur" : "extérieur"}`, primary: true }, { act: "seen", label: "Vu" }]
         : RET_DECIDE.includes(r.etat) ? [{ act: "replan", label: "Replanifier", primary: true }, { act: "seen", label: "Vu" }]
         : [{ act: "seen", label: "Vu" }];
       return { art: RET_ART[r.etat] || "ret-fait", kind: "Réponse à une demande", what, note: r.note || "", who: d.prestataire, plate: d.plaque, job, d, photos: r.preuve ? [r.preuve] : [], acts,
@@ -10202,7 +10231,7 @@ function page(texte) {
     return `<div class="ret-sheet wash-sheet" data-wash-key="${esc(it.key)}">
       <dl class="ret-sh-info">${rows.map(([k, val]) => `<div><dt>${k}</dt><dd>${val}</dd></div>`).join("")}</dl>
       <div class="wash-pick"><p class="sheet-label">Quand</p>${seg("washDay", [[today(), "Aujourd'hui"], [D.addDays(today(), 1), "Demain"]])}</div>
-      <div class="wash-pick"><p class="sheet-label">Lavage</p>${seg("washKind", D.WASH_KINDS.map((k) => [k.id, k.label.replace("Lavage ", "")]).map(([v, l]) => [v, l.charAt(0).toUpperCase() + l.slice(1)]))}</div>
+      <div class="wash-pick"><p class="sheet-label">Lavage</p>${seg("washKind", D.ASKED_WASH_KINDS.map((k) => [k.id, k.label.replace("Lavage ", "")]).map(([v, l]) => [v, l.charAt(0).toUpperCase() + l.slice(1)]))}</div>
       <div class="ret-sh-acts">${retBtn({ act: "wash-ok", label: "Valider le lavage", primary: true, check: true }, it.key)}</div>
     </div>`;
   }

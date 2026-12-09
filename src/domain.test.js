@@ -1036,3 +1036,17 @@ test("Hayons : l'export Excel garde les colonnes de DHOLLIANDA et ne prend que l
   const { bytes, count } = X.workbook(rows, { todayIso: "2026-12-07" });
   assert.equal(count, 2); assert.equal(bytes[0], 0x50); assert.equal(bytes[1], 0x4b);
 });
+
+test("a complete wash done halfway is shown and priced as the half really done", () => {
+  const prices = [
+    { service: "lavage", formule: "complet", cubageMin: null, cubageMax: null, prixHT: 42 },
+    { service: "lavage", formule: "exterieur", cubageMin: null, cubageMax: null, prixHT: 20 },
+  ];
+  const d = { service: "lavage", formule: "complet", prixHT: 42, retour: { etat: "fait", partie: "exterieur" } };
+  assert.equal(D.donePartOf(d).label, "Extérieur seulement");
+  assert.equal(D.donePrice(d, prices), 20);
+  assert.equal(D.answerSummary(d.retour), "Fait à moitié : extérieur seulement");
+  assert.equal(D.donePrice({ ...d, retour: { etat: "fait" } }, prices), 42, "done in full keeps the frozen price");
+  assert.equal(D.canBeHalfDone({ service: "lavage", formule: "interieur" }), false);
+  assert.ok(!D.ASKED_WASH_KINDS.some((k) => k.id === "exterieur"), "outside only is never asked in the form");
+});
