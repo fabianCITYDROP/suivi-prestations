@@ -1050,3 +1050,14 @@ test("a complete wash done halfway is shown and priced as the half really done",
   assert.equal(D.canBeHalfDone({ service: "lavage", formule: "interieur" }), false);
   assert.ok(!D.ASKED_WASH_KINDS.some((k) => k.id === "exterieur"), "outside only is never asked in the form");
 });
+
+test("the invoice counts a wash done halfway at the half's price, once known", () => {
+  const prices = [{ service: "lavage", formule: "exterieur", cubageMin: null, cubageMax: null, prixHT: 20 }];
+  const half = { service: "lavage", formule: "complet", prixHT: 42, statut: "realisee", retour: { etat: "fait", partie: "exterieur" } };
+  assert.deepEqual(D.halfPricePatch(half, prices), { prixFait: 20 });
+  assert.equal(D.halfPricePatch(half, []), null, "no outside price yet: nothing written");
+  assert.equal(D.halfPricePatch({ ...half, prixFait: 20 }, prices), null, "written once");
+  const lines = D.invoiceLines([{ ...half, prixFait: 20 }, { ...half, retour: { etat: "fait" } }]);
+  assert.deepEqual(lines.map((l) => [l.label, l.unit]), [["Lavage complet", 42], ["Lavage extérieur seul (complet demandé)", 20]]);
+  assert.equal(D.amountsOf ? D.amountsOf([half]).unpriced : 1, 1, "half done without its price = sans prix");
+});

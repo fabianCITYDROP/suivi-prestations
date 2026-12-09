@@ -1980,8 +1980,9 @@
   const ht = (n) => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
   const monthShift = (month, k) => { const d = new Date(+month.slice(0, 4), +month.slice(5, 7) - 1 + k, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
   const monthShort = (month) => { const s = new Date(+month.slice(0, 4), +month.slice(5, 7) - 1, 1).toLocaleDateString("fr-FR", { month: "short" }); return s.charAt(0).toUpperCase() + s.slice(1); };
-  const isFlat = (d) => d.service === "hayon" && !(d.prixHT != null && d.prixHT !== "" && Number.isFinite(+d.prixHT));
-  const priceOf = (d) => (isFlat(d) ? "Forfait" : d.prixHT != null && d.prixHT !== "" && Number.isFinite(+d.prixHT) ? ht(+d.prixHT) : "Sans prix");
+  const billed = (d) => D.billedPrice(d);
+  const isFlat = (d) => d.service === "hayon" && !(billed(d) != null && billed(d) !== "" && Number.isFinite(+billed(d)));
+  const priceOf = (d) => (isFlat(d) ? "Forfait" : billed(d) != null && billed(d) !== "" && Number.isFinite(+billed(d)) ? ht(+billed(d)) : "Sans prix");
   function setReportMonth(month) { $("#b-month").value = month; bil.all.clear(); renderReport(); }
   function setReportProvider(provider) { $("#b-prest").value = provider; bil.all.clear(); renderReport(); }
   function renderReportControls(month, provider) {
@@ -2001,7 +2002,7 @@
     return `<button type="button" class="bil-row" data-open="${esc(d.id)}">
       <span class="bil-row-date"><b>${+d.date.slice(8, 10)}</b><small>${esc(new Date(d.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short" }))}</small></span>
       <span class="bil-row-main"><span class="bil-row-line">${plateTag(d.plaque)}${status}</span>
-        <span class="bil-row-sub">${esc([D.jobLabel(d), D.vehicleLabel(d), who && d.prestataire].filter(Boolean).join(" · "))}</span></span>
+        <span class="bil-row-sub">${esc([D.billedLabel(d), D.vehicleLabel(d), who && d.prestataire].filter(Boolean).join(" · "))}</span></span>
       <span class="bil-row-price${d.statut !== "realisee" || isFlat(d) || priceOf(d) === "Sans prix" ? " soft" : ""}${d.statut === "annulee" ? " off" : ""}">${esc(priceOf(d))}</span></button>`;
   }
   function bilList(id, title, rows, note = "") {
@@ -2912,6 +2913,13 @@
       if (!status || applying.has(d.id)) return;
       applying.add(d.id);
       state.store.applyAnswer(d, status).catch(() => {}).finally(() => applying.delete(d.id));
+    });
+    // A complete wash done halfway is billed at the half's price, as soon as that price is in Tarifs.
+    rows.forEach((d) => {
+      const patch = D.halfPricePatch(d, pricesOf(d.prestataireId || D.providerId(d.prestataire)));
+      if (!patch || applying.has("prix:" + d.id)) return;
+      applying.add("prix:" + d.id);
+      state.store.completeDemande(d, patch).catch(() => {}).finally(() => applying.delete("prix:" + d.id));
     });
     const signature = (d) => d.id + "|" + d.retour.at;
     const fresh = D.unseenAnswers(rows).filter((d) => knownAnswers && !knownAnswers.has(signature(d)));

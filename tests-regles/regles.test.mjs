@@ -83,6 +83,11 @@ test("un prestataire peut seulement répondre à sa demande, pas changer le rest
   await assertFails(updateDoc(doc(db, "demandes/d2"), { retour: { ...answer, vu: true } }));
   await assertFails(updateDoc(doc(db, "demandes/d2"), { retour: { ...answer, etat: "payé" } }));
   await assertFails(updateDoc(doc(db, "demandes/d2"), { retour: { ...answer, par: people.allo.email } }));
+  // A complete wash done halfway: the provider says which half, nothing else.
+  await assertSucceeds(updateDoc(doc(db, "demandes/d2"), { retour: { ...answer, partie: "exterieur" }, updatedAt: "2026-11-04T10:00:00Z" }));
+  await assertFails(updateDoc(doc(db, "demandes/d2"), { retour: { ...answer, partie: "moteur" } }));
+  await assertFails(updateDoc(doc(db, "demandes/d2"), { retour: { ...answer, etat: "absent", partie: "interieur" } }));
+  await assertFails(updateDoc(doc(db, "demandes/d2"), { prixFait: 1 }));
   await assertFails(updateDoc(doc(db, "demandes/d2"), { prixHT: 999 }));
   await assertFails(updateDoc(doc(db, "demandes/d2"), { statut: "annulee" }));
   await assertFails(updateDoc(doc(db, "demandes/d2"), { statut: "a_envoyer" }));

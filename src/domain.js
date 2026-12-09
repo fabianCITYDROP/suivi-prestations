@@ -373,12 +373,15 @@
   }
   // HT amounts of the done jobs, to check a provider's invoice (payment stays by bank transfer).
   // A tailgate job without a price is the monthly flat fee (DHOLLIANDA, Fabian 2026-11-18): counted apart, never as "missing".
-  const hasPrice = (d) => d.prixHT != null && d.prixHT !== "" && Number.isFinite(+d.prixHT);
+  // What is billed: the frozen price, or for a complete wash done halfway the price of the half done (« prixFait »,
+  // written by the team app from Réglages › Tarifs; none yet = counted « sans prix » until the price is entered).
+  const billedPrice = (d) => (donePartOf(d) ? d.prixFait : d.prixHT);
+  const hasPrice = (d) => billedPrice(d) != null && billedPrice(d) !== "" && Number.isFinite(+billedPrice(d));
   const isFlatFee = (d) => d.service === "hayon" && !hasPrice(d);
   function amountsOf(done) {
     const priced = done.filter(hasPrice);
     return {
-      amountHT: Math.round(priced.reduce((sum, d) => sum + +d.prixHT, 0) * 100) / 100,
+      amountHT: Math.round(priced.reduce((sum, d) => sum + +billedPrice(d), 0) * 100) / 100,
       flat: done.filter(isFlatFee).length,
       unpriced: done.filter((d) => !hasPrice(d) && !isFlatFee(d)).length,
     };
@@ -387,8 +390,8 @@
   function invoiceLines(done) {
     const lines = new Map();
     done.forEach((d) => {
-      const unit = hasPrice(d) ? +d.prixHT : null;
-      const label = jobLabel(d) || "Prestation";
+      const unit = hasPrice(d) ? +billedPrice(d) : null;
+      const label = billedLabel(d) || "Prestation";
       const key = `${label}|${unit ?? (isFlatFee(d) ? "flat" : "none")}`;
       const line = lines.get(key) || { label, unit, flat: isFlatFee(d), count: 0, total: 0 };
       line.count++; if (unit != null) line.total = Math.round((line.total + unit) * 100) / 100;
@@ -417,10 +420,10 @@
   }
   const EXPORT_HEADER = ["Dispo du", "Dispo au", "Immatriculation", "Modèle", "Cubage (m³)", "Prestation", "Site", "Adresse", "Prestataire", "Statut", "Envoyée le", "Réalisée le", "Prix HT"];
   function exportRow(d) {
-    return [numericDate(d.date), numericDate(lastDay(d)), d.plaque, d.modele, d.cubage ?? "", jobLabel(d),
+    return [numericDate(d.date), numericDate(lastDay(d)), d.plaque, d.modele, d.cubage ?? "", billedLabel(d),
       d.site, d.adresse, d.prestataire, statusOf(d.statut).label,
       d.sentAt ? numericDate(d.sentAt.slice(0, 10)) : "", d.doneAt ? numericDate(d.doneAt.slice(0, 10)) : "",
-      hasPrice(d) ? String(+d.prixHT).replace(".", ",") : ""];
+      hasPrice(d) ? String(+billedPrice(d)).replace(".", ",") : ""];
   }
   function toTsv(rows) {
     const clean = (v) => String(v ?? "").replace(/[\t\r\n]/g, " ");
@@ -739,7 +742,16 @@
   // Price of what was really done: the half's own price when the wash was done halfway, else the frozen price.
   function donePrice(d, prices) {
     const part = donePartOf(d);
-    return part ? priceFor(prices, { ...d, formule: part.id }) : d.prixHT ?? null;
+    if (!part) return d.prixHT ?? null;
+    return d.prixFait != null ? d.prixFait : priceFor(prices, { ...d, formule: part.id });
+  }
+  // « Lavage extérieur seul (complet demandé) » on the invoice and the export.
+  const billedLabel = (d) => (donePartOf(d) ? `Lavage ${donePartOf(d).id === "exterieur" ? "extérieur" : "intérieur"} seul (complet demandé)` : jobLabel(d));
+  // What the team app writes on a wash done halfway once the half's price is known (now or when entered later in Tarifs).
+  function halfPricePatch(d, prices) {
+    if (!donePartOf(d) || d.statut === "annulee" || d.prixFait != null) return null;
+    const prixFait = priceFor(prices, { ...d, formule: donePartOf(d).id });
+    return prixFait == null ? null : { prixFait };
   }
   // A request shows on the provider's screen as soon as it is saved: the app is the channel,
   // the WhatsApp message is optional. Only cancelled requests are hidden.
@@ -1127,7 +1139,7 @@
   // One entry per save: {demandeId, plaque, action, changes:[{champ, avant, apres}], par: e-mail, at: server time, auto?}.
   // Nobody can change or delete an entry once written (see firestore.rules).
   const HISTORY_FIELDS = [
-    ["statut", "Statut"], ["prixHT", "Prix HT"], ["date", "Date"], ["dateFin", "Date de fin"], ["debut", "Heure"], ["fin", "Heure de fin"],
+    ["statut", "Statut"], ["prixHT", "Prix HT"], ["prixFait", "Prix HT de la moitié faite"], ["date", "Date"], ["dateFin", "Date de fin"], ["debut", "Heure"], ["fin", "Heure de fin"],
     ["prestataire", "Prestataire"], ["service", "Prestation"], ["formule", "Formule"], ["plaque", "Plaque"], ["modele", "Modèle"],
     ["cubage", "Cubage"], ["site", "Site"], ["adresse", "Adresse"], ["tache", "Travail demandé"], ["notes", "Remarque"],
   ];
@@ -1148,7 +1160,7 @@
   function historyValue(champ, v) {
     if (v === "" || v == null) return "vide";
     if (champ === "statut") return statusOf(v).label;
-    if (champ === "prixHT") return Number.isFinite(+v) ? `${String(+v).replace(".", ",")} € HT` : String(v);
+    if (champ === "prixHT" || champ === "prixFait") return Number.isFinite(+v) ? `${String(+v).replace(".", ",")} € HT` : String(v);
     if (champ === "date" || champ === "dateFin") return /^\d{4}-\d{2}-\d{2}$/.test(v) ? numericDate(v) : String(v);
     if (champ === "dateProposee") { const [day, time] = String(v).split(" "); return /^\d{4}-\d{2}-\d{2}$/.test(day) ? numericDate(day) + (time ? " à " + time : "") : String(v); }
     if (champ === "cubage") return `${v} m³`;
@@ -1300,7 +1312,7 @@
     lastDay, isMultiDay, isAvailableOn, availabilityLabel,
     plateKey, normalizePlate, platesInText, replyPlates, PLATE_SEARCH_MIN, plateLookup, isFullPlate,
     fleetLabel, fleetIndex, modelKey, uniqueModels, baseModel, fleetBases, fleetVariants, normalizeSites, siteAddress, parseSiteList, mergeSites,
-    serviceOf, WASH_KINDS, ASKED_WASH_KINDS, washKindOf, DONE_PARTS, donePartOf, canBeHalfDone, donePrice, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
+    serviceOf, WASH_KINDS, ASKED_WASH_KINDS, washKindOf, DONE_PARTS, donePartOf, canBeHalfDone, donePrice, billedPrice, billedLabel, halfPricePatch, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
     groupBy, groupBySite, vehiclesOnDay, missingFields, statusTimestamps,
     requestMessage, duplicatePlates, dayListMessage, verificationMessage, whatsappLink, WHATSAPP_TARGETS, photoSheetLayout, squareSheetOptions,
     monthlyReport, invoiceLines, monthlySummaryMessage, EXPORT_HEADER, exportRow, toTsv, toCsv,
