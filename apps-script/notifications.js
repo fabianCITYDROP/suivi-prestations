@@ -141,7 +141,7 @@ function aAnnoncer(demandes, depuis) {
     }
     const r = d.retour;
     if (r && r.at && r.etat && r.at >= depuis && avant.retour !== r.at) {
-      equipe.push((d.prestataire || 'Un prestataire') + ' ' + (REPONSES_NOTIF[r.etat] || 'a répondu pour') + ' ' + d.plaque + (r.date ? ' : le ' + jourCourt(r.date) + (r.debut ? ' à ' + r.debut : '') : '') + (r.note ? ' : ' + r.note : ''));
+      equipe.push((d.prestataire || 'Un prestataire') + ' ' + (r.etat === 'fait' && r.partie ? 'a fait à moitié (' + (r.partie === 'exterieur' ? 'extérieur' : 'intérieur') + ' seulement)' : REPONSES_NOTIF[r.etat] || 'a répondu pour') + ' ' + d.plaque + (r.date ? ' : le ' + jourCourt(r.date) + (r.debut ? ' à ' + r.debut : '') : '') + (r.note ? ' : ' + r.note : ''));
       apres.retour = r.at;
     }
     if (JSON.stringify(apres) !== JSON.stringify(avant)) marques.push({ id: d.id, notifie: apres });

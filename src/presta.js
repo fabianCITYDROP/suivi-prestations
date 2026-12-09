@@ -151,6 +151,12 @@
           <div class="day-chips">${nextDays(4).map((iso) => `<button type="button" class="day-chip" data-day="${iso}" aria-pressed="${dr.date === iso}">${esc(dayChip(iso))}</button>`).join("")}</div>
           <div class="day-row"><label><span>Autre jour</span><input type="date" class="sheet-input" data-date data-keep="adate" min="${today()}" value="${esc(dr.date || "")}"></label>
           <label><span>Heure <i>facultatif</i></span><input type="time" class="sheet-input" data-time data-keep="atime" step="900" value="${esc(dr.time || "")}"></label></div></fieldset>${note(false)}`;
+      else if (kind === "done" && D.canBeHalfDone(d)) {
+        // A complete wash done halfway: one tap says which half (Fabian, 2026-12-09). « Tout » stays the default.
+        const parts = [["", "Tout"], ...D.DONE_PARTS.map((p) => [p.id, p.label.replace("seulement", "seul")])];
+        fields = `<fieldset class="sheet-group part-set"><legend class="sheet-label">Ce qui a été fait</legend>
+          <div class="day-chips part-chips">${parts.map(([id, label]) => `<button type="button" class="day-chip" data-part="${id}" aria-pressed="${(dr.part || "") === id}">${esc(label)}</button>`).join("")}</div></fieldset>${note(false)}`;
+      }
       else fields = (a.text ? `<p class="sheet-sub">${a.text}</p>` : "") + note(false);
       const back = state.actFrom === d.id ? `<button type="button" class="sheet-back" data-veh="${esc(d.id)}">${icon("chev-l")}Retour au véhicule</button>` : "";
       return `<div class="act-sheet" data-asheet>${back}${veh}${fields}
@@ -686,6 +692,7 @@
         if (b.dataset.act === "problem") setTimeout(() => sheetEl.querySelector("textarea[data-note]")?.focus({ preventScroll: true }), 380);
       }
       else if ((b = el("[data-day]"))) { state.draft.date = b.dataset.day; render(); }
+      else if ((b = el("[data-part]"))) { state.draft.part = b.dataset.part; render(); }
       else if ((b = el("[data-photo-remove]"))) { (state.draft.photos || []).splice(Number(b.dataset.photoRemove), 1); render(); }
       else if ((b = el("[data-asend]"))) sendAct();
     });
@@ -700,7 +707,7 @@
       if (kind === "problem") { const typed = { ...dr }; closeSheet(); return sendProblem(d, note, typed); }
       if (kind === "undo") { closeSheet(); return undoDone(d, note); }
       closeSheet();
-      if (kind === "done") return finishDone(d, withNote);
+      if (kind === "done") return finishDone(d, { ...withNote, ...(dr.part && D.canBeHalfDone(d) ? { partie: dr.part } : {}) });
       if (kind === "absent") send(d, { etat: "absent", ...withNote }, "L'équipe est prévenue");
       else if (kind === "refuse") send(d, { etat: "refuse", ...withNote }, "L'équipe est prévenue");
       else if (kind === "date") send(d, { etat: "autre-date", date: dr.date, ...(dr.time ? { debut: dr.time } : {}), ...withNote }, "Date proposée à l'équipe");
