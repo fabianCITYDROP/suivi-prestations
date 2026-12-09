@@ -46,6 +46,12 @@ function serviceDe(taches, garage) {
   return 'intervention';
 }
 
+// Formule d'un lavage d'après les lignes du mail : extérieur seul, intérieur seul, sinon complet.
+function formuleDe(taches) {
+  const ext = taches.some((t) => /ext[ée]rieur/i.test(t)), int = taches.some((t) => /int[ée]rieur/i.test(t));
+  return ext && !int ? 'exterieur' : int && !ext ? 'interieur' : 'complet';
+}
+
 // Renvoie la demande à créer, ou null si le mail n'a pas la forme attendue.
 function lireMail(sujet, html) {
   if (!/Prise de rendez-vous/i.test(String(sujet))) return null;
@@ -66,6 +72,7 @@ function lireMail(sujet, html) {
     km: vehicule[2] ? Number(vehicule[2].replace(/\D/g, '')) : null,
     date: dateIso(creneau[2]), debut: creneau[3].padStart(5, '0'),
     dateFin: dateIso(creneau[4]), fin: creneau[5].padStart(5, '0'),
+    ...(service === 'lavage' ? { formule: formuleDe(taches) } : {}),
     tache: taches.join(' + '),
     garageMail: garage.trim(),
     ...(commentaireDe(texte) ? { notes: commentaireDe(texte) } : {}),
@@ -338,4 +345,4 @@ function installer() {
   importer();
 }
 
-if (typeof module === 'object' && module.exports) module.exports = { texteDuMail, lireMail, lireAnnulation, decisionAnnulation, lireFiche, idDemande, serviceDe, commentaireDe, idPrestataire, lireGarages, rattachement, vientDeCityDrop, versFirestore, etatSuivant, traceAEcrire, alerteAEnvoyer, champsTrace };
+if (typeof module === 'object' && module.exports) module.exports = { formuleDe, texteDuMail, lireMail, lireAnnulation, decisionAnnulation, lireFiche, idDemande, serviceDe, commentaireDe, idPrestataire, lireGarages, rattachement, vientDeCityDrop, versFirestore, etatSuivant, traceAEcrire, alerteAEnvoyer, champsTrace };

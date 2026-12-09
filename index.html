@@ -1714,7 +1714,7 @@ body.team-sheet-open .lightbox { z-index: 50; }
 .ret-sh-info dd small { font-size: 13px; color: var(--ink-2); }
 .ret-sh-acts { display: flex; flex-direction: column; gap: 10px; }
 .ret-sh-acts .ret-btn { min-height: 50px; font-size: 16px; }
-.wash-sheet .seg { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.wash-sheet .seg { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
 .wash-sheet .seg span { display: block; text-align: center; padding: 8px 14px; }
 @media (max-width: 640px) {
   .ret-title { font-size: 32px; }
@@ -2990,6 +2990,14 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 .plate-copied { position: fixed; z-index: 90; transform: translate(-50%, calc(-100% - 4px)) scale(.9); padding: 4px 9px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 600; letter-spacing: .01em; pointer-events: none; opacity: 0; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); transition: opacity .18s ease, transform .22s cubic-bezier(.2, .8, .2, 1); }
 .plate-copied.on { opacity: 1; transform: translate(-50%, calc(-100% - 8px)) scale(1); }
 @media (prefers-reduced-motion: reduce) { .plate:active, .plate.copied { transform: none; } .plate-copied, .plate-copied.on { transform: translate(-50%, calc(-100% - 8px)); } }
+
+
+/* Outside-only / inside-only wash: a small dark tag next to « Lavage », same on provider and team screens. */
+.wash-part { display: inline-block; margin-left: 2px; padding: 1px 7px; border-radius: 999px; background: var(--ink); color: var(--bg);
+  font: 600 11.5px/1.5 var(--f-body); letter-spacing: .01em; white-space: nowrap; vertical-align: 1px; }
+/* Three wash kinds on one line, iOS segmented control. */
+#washSeg { display: grid; grid-template-columns: repeat(3, 1fr); flex: 1; width: auto; }
+#washSeg span { display: block; text-align: center; padding: 7px 6px; }
 </style>
 </head>
 <body>
@@ -3692,8 +3700,10 @@ window.SUIVI_FIREBASE_CONFIG = {
 
   // ---------- labels ----------
   const serviceOf = (id) => SERVICES.find((s) => s.id === id) || SERVICES[0];
-  // A wash is complete (outside and inside) unless the request says inside only; each has its own price.
-  const WASH_KINDS = [{ id: "complet", label: "Lavage complet" }, { id: "interieur", label: "Lavage intérieur" }];
+  // A wash is complete (outside and inside) unless the request says outside only or inside only; each has its own price.
+  const WASH_KINDS = [{ id: "complet", label: "Lavage complet", short: "Complet" }, { id: "exterieur", label: "Lavage extérieur", short: "Extérieur" }, { id: "interieur", label: "Lavage intérieur", short: "Intérieur" }];
+  // Washes that are not complete get a small tag (« Extérieur seul ») wherever the provider and the team see the request.
+  const washPartOf = (d) => (d && d.service === "lavage" && washKindOf(d).id !== "complet" ? washKindOf(d).short + " seul" : "");
   const washKindOf = (d) => WASH_KINDS.find((k) => k.id === d.formule) || WASH_KINDS[0];
   const isWash = (d) => d.service === "lavage";
   const jobLabel = (d) => (isWash(d) ? washKindOf(d).label : serviceOf(d.service).label);
@@ -4831,7 +4841,7 @@ window.SUIVI_FIREBASE_CONFIG = {
     lastDay, isMultiDay, isAvailableOn, availabilityLabel,
     plateKey, normalizePlate, platesInText, replyPlates, PLATE_SEARCH_MIN, plateLookup, isFullPlate,
     fleetLabel, fleetIndex, modelKey, uniqueModels, baseModel, fleetBases, fleetVariants, normalizeSites, siteAddress, parseSiteList, mergeSites,
-    serviceOf, WASH_KINDS, washKindOf, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
+    serviceOf, WASH_KINDS, washKindOf, washPartOf, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
     groupBy, groupBySite, vehiclesOnDay, missingFields, statusTimestamps,
     requestMessage, duplicatePlates, dayListMessage, verificationMessage, whatsappLink, WHATSAPP_TARGETS, photoSheetLayout, squareSheetOptions,
     monthlyReport, invoiceLines, monthlySummaryMessage, EXPORT_HEADER, exportRow, toTsv, toCsv,
@@ -5952,10 +5962,12 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
     // Le type de prestation en icône en volume (même famille que « Signaler »), dans une tuile en relief.
     const SERVICE_ART = { lavage: "Véhicule sale", "pare-brise": "Pare-brise", intervention: "svc-intervention", hayon: "svc-hayon" };
     const serviceTile = (d, cls = "svc-tile") => `<span class="${cls}" aria-hidden="true">${self.IssueArt?.art(SERVICE_ART[d.service] || "svc-intervention", "svc-art") || ""}</span>`;
+    // « Lavage complet » stays plain text; an outside-only or inside-only wash gets a tag the provider cannot miss.
+    const kindHtml = (d) => (D.washPartOf(d) ? `Lavage <span class="wash-part">${esc(D.washPartOf(d))}</span>` : esc(D.jobLabel(d)));
     // withTime: the slot on the right (« Aujourd'hui », where date and site are already given by the section).
     function jobHead(d, { withTime = false } = {}) {
       return `<div class="job-head">${serviceTile(d)}
-        <div class="job-id"><div class="job-line">${plateTag(d.plaque)}${withTime ? `<span class="job-time">${esc(slot(d))}</span>` : ""}</div>${modelHtml(d)}<span class="job-kind">${esc(D.jobLabel(d))}</span>
+        <div class="job-id"><div class="job-line">${plateTag(d.plaque)}${withTime ? `<span class="job-time">${esc(slot(d))}</span>` : ""}</div>${modelHtml(d)}<span class="job-kind">${kindHtml(d)}</span>
         ${D.isLate(d, today()) ? `<span class="late-pill">${icon("alert")}En retard · prévu ${esc(D.shortDate(D.lastDay(d)))}</span>` : ""}</div></div>`;
     }
     function jobMeta(d, { withDate = true, withSite = true } = {}) {
@@ -6022,7 +6034,7 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
       const note = (rows) => `<label class="sheet-group"><span class="sheet-label">${a.noteLabel || "Un mot pour l'équipe"} <i>facultatif</i></span>${rows
         ? `<textarea class="sheet-input" data-note rows="3" maxlength="${D.PROBLEM_TEXT_MAX}" placeholder="${a.ph}">${esc(dr.note || "")}</textarea>`
         : `<input class="sheet-input" data-note value="${esc(dr.note || "")}" placeholder="${a.ph}" maxlength="${D.PROBLEM_TEXT_MAX}">`}</label>`;
-      const veh = `<div class="act-veh">${serviceTile(d, "svc-tile sm")}<span>${plateTag(d.plaque)}<small>${esc([D.vehicleLabel(d), D.jobLabel(d)].filter(Boolean).join(" · "))}</small></span></div>`;
+      const veh = `<div class="act-veh">${serviceTile(d, "svc-tile sm")}<span>${plateTag(d.plaque)}<small>${[esc(D.vehicleLabel(d)), kindHtml(d)].filter(Boolean).join(" · ")}</small></span></div>`;
       let fields = "";
       if (kind === "problem") fields = `<label class="sheet-group"><span class="sheet-label">Qu'est-ce qui ne va pas ?</span><textarea class="sheet-input" data-note rows="3" maxlength="${D.PROBLEM_TEXT_MAX}" placeholder="Ex. impact sur l'aile avant droite, pneu arrière gauche à plat, voyant moteur allumé">${esc(dr.note || "")}</textarea></label>${photosPicker(dr.photos || [], dr.photoBusy, "photo")}`;
       else if (kind === "date") fields = `<fieldset class="sheet-group day-set"><legend class="sheet-label">Nouvelle date</legend>
@@ -6078,7 +6090,7 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
     function askFacts(d) {
       return `<ul class="ask-facts">
         <li><span class="ask-glyph" aria-hidden="true">${icon("pin")}</span><span class="ask-fact"><b>${esc(d.site || "Site à préciser")}</b>${d.adresse ? `<small>${esc(d.adresse)}</small>` : ""}</span></li>
-        <li>${serviceTile(d, "svc-tile xs")}<span class="ask-fact"><span class="ask-plate">${plateTag(d.plaque)}<em>${esc(D.jobLabel(d))}</em></span>${modelHtml(d)}</span></li>
+        <li>${serviceTile(d, "svc-tile xs")}<span class="ask-fact"><span class="ask-plate">${plateTag(d.plaque)}<em>${kindHtml(d)}</em></span>${modelHtml(d)}</span></li>
       </ul>`;
     }
     const askAlt = (kind, id, label) => `<button type="button" class="ask-alt" data-act="${kind}" data-id="${esc(id)}"><span class="ask-alt-art" aria-hidden="true">${self.IssueArt?.art(ACT_ART[kind], "act-art") || ""}</span>${label}</button>`;
@@ -6127,7 +6139,7 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
       return `<li class="done-item">${serviceTile(d, "svc-tile xs")}
         <div class="done-main"><div class="done-line">${plateTag(d.plaque)}${time ? `<time class="done-time">${esc(time)}</time>` : ""}</div>
           <b class="done-model">${esc(name || D.jobLabel(d))}${size ? `<span> · ${esc(size)}</span>` : ""}</b>
-          <small class="done-sub">${esc([name ? D.jobLabel(d) : "", d.site].filter(Boolean).join(" · "))}</small>
+          <small class="done-sub">${[name ? kindHtml(d) : "", esc(d.site)].filter(Boolean).join(" · ")}</small>
           ${problemLines(d)}${acts}</div>
         ${d.retour?.preuve ? `<button type="button" class="done-proof" data-proof="${esc(d.retour.preuve)}" aria-label="Voir la photo de ${esc(d.plaque)}">${icon("image")}</button>` : ""}</li>`;
     }
@@ -6212,7 +6224,7 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
         <button type="button" class="up-row" data-veh="${esc(d.id)}" aria-haspopup="dialog" aria-label="${esc(`${d.plaque || "Véhicule"}, ${D.jobLabel(d)}, ${d.site || "site à préciser"} : voir et agir`)}">
           ${serviceTile(d, "svc-tile sm")}
           <span class="up-id"><span class="up-line">${plateTag(d.plaque)}<span class="up-time">${esc(d.date ? slot(d) : "")}</span></span>
-            <span class="up-what"><b>${esc(D.vehicleLabel(d) || "Modèle non précisé")}</b> · ${esc(D.jobLabel(d))}</span>
+            <span class="up-what"><b>${esc(D.vehicleLabel(d) || "Modèle non précisé")}</b> · ${kindHtml(d)}</span>
             <span class="up-where">${icon("pin")}<span>${esc(d.site || "Site à préciser")}${late ? ` · ${esc(late)}` : ""}</span></span>
             ${flags ? `<span class="up-flags">${flags}</span>` : ""}</span>
           <span class="up-chev" aria-hidden="true">${icon("chev-r")}</span>
@@ -6223,7 +6235,7 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
     // La feuille d'un véhicule d'« À venir » : tout ce que la carte compacte ne montre pas, puis les actions.
     function vehBody(d) {
       return `<div class="act-sheet veh-sheet" data-asheet>
-        <div class="act-veh">${serviceTile(d, "svc-tile sm")}<span>${plateTag(d.plaque)}<small>${esc([D.vehicleLabel(d), D.jobLabel(d)].filter(Boolean).join(" · "))}</small></span></div>
+        <div class="act-veh">${serviceTile(d, "svc-tile sm")}<span>${plateTag(d.plaque)}<small>${[esc(D.vehicleLabel(d)), kindHtml(d)].filter(Boolean).join(" · ")}</small></span></div>
         <div class="veh-info">${jobMeta(d)}${photosStrip(d)}${answerLine(d)}${problemLines(d)}</div>
         ${state.busy.has(d.id) ? busyLine : `<div class="job-actions">
           <button type="button" class="primary big ok-btn" data-act="done" data-id="${esc(d.id)}"><span class="ok-badge" aria-hidden="true">${icon("check")}</span>Prestation réalisée</button>
@@ -7575,7 +7587,7 @@ function page(texte) {
     input.focus(); input.setSelectionRange(input.value.length, input.value.length);
   });
   $("#svcSeg").innerHTML = D.SERVICES.map((s, i) => `<label><input type="radio" name="svc" id="svc-${s.id}" value="${s.id}" ${i === 0 ? "checked" : ""}><span>${s.label}</span></label>`).join("");
-  $("#washSeg").innerHTML = D.WASH_KINDS.map((k, i) => `<label><input type="radio" name="wash" id="wash-${k.id}" value="${k.id}" ${i === 0 ? "checked" : ""}><span>${k.label.replace("Lavage ", "")}</span></label>`).join("");
+  $("#washSeg").innerHTML = D.WASH_KINDS.map((k, i) => `<label><input type="radio" name="wash" id="wash-${k.id}" value="${k.id}" ${i === 0 ? "checked" : ""}><span>${k.short}</span></label>`).join("");
 
   // ================= team sheet: a card over the screen (bottom on phone, right-hand panel on computer) =================
   // Same look as the providers' sheets (.presta-sheet). Built once; open() swaps its content. Drag the grabber down to close.
@@ -7734,9 +7746,11 @@ function page(texte) {
     return `<section class="plan-site"><header class="plan-site-head"><h3>${esc(site)}<em>${items.filter(D.isActive).length}</em></h3>${address ? `<span>${esc(address)}</span>` : ""}</header>
       <div class="plan-list">${items.map(vehicleRow).join("")}</div></section>`;
   }
+  // An outside-only or inside-only wash gets a small tag next to the job (« Lavage · Extérieur seul »).
+  const kindHtml = (d) => (D.washPartOf(d) ? `Lavage <span class="wash-part">${esc(D.washPartOf(d))}</span>` : esc(D.jobLabel(d)));
   function vehicleRow(d) {
     const thumb = D.isWindshield(d) ? modelPhotos(d)[0]?.thumb : null;
-    const what = [D.vehicleLabel(d) || "Modèle non précisé", D.jobLabel(d)].filter(Boolean).join(" · ");
+    const what = [esc(D.vehicleLabel(d) || "Modèle non précisé"), kindHtml(d)].join(" · ");
     const sub = [d.adresse && d.adresse !== D.siteAddress(state.sites, d.site) ? d.adresse : "", D.isMultiDay(d) ? `Dispo jusqu'au ${D.shortDate(D.lastDay(d))}` : "", d.tache && d.service === "intervention" ? d.tache : "", d.notes].filter(Boolean).join(" · ");
     const answer = planAnswer(d);
     const problems = openProblemsOf(d);
@@ -7748,7 +7762,7 @@ function page(texte) {
       ${serviceTile(d)}
       <span class="plan-row-main">
         <span class="plan-row-line">${plateTag(d.plaque)}<span class="plan-time">${esc(D.timeSlotLabel(d).replace(/^de /, ""))}</span></span>
-        <span class="plan-what">${esc(what)}${state.providerFilter ? "" : `<span class="plan-who"> · ${esc(d.prestataire || "")}</span>`}</span>
+        <span class="plan-what">${what}${state.providerFilter ? "" : `<span class="plan-who"> · ${esc(d.prestataire || "")}</span>`}</span>
         ${sub ? `<span class="plan-sub">${esc(sub)}</span>` : ""}
         ${flags ? `<span class="plan-flags">${flags}</span>` : ""}
       </span>
@@ -7777,7 +7791,7 @@ function page(texte) {
         <a class="plan-link" href="#retours" data-team-sheet-close>Voir dans Retours</a></section>` : "";
     const steps = state.canWrite && d.statut !== "annulee" ? `<section><p class="sheet-label">Statut</p>
         <div class="plan-steps" role="group" aria-label="Statut">${PLAN_STEPS.map((s) => `<button type="button" data-plan-status="${s}" aria-pressed="${d.statut === s}" class="${PLAN_TONE[s] || "mid"}"><i aria-hidden="true"></i>${esc(D.statusOf(s).label)}</button>`).join("")}</div></section>` : "";
-    return `<div class="plan-fiche-head">${serviceTile(d, "sm")}<div>${plateTag(d.plaque)}<p>${esc([D.vehicleLabel(d), D.jobLabel(d)].filter(Boolean).join(" · "))}</p></div>${planStatus(d)}</div>
+    return `<div class="plan-fiche-head">${serviceTile(d, "sm")}<div>${plateTag(d.plaque)}<p>${[esc(D.vehicleLabel(d)), kindHtml(d)].filter(Boolean).join(" · ")}</p></div>${planStatus(d)}</div>
       ${problemBox}${answerBox}
       <dl class="plan-kvs">
         ${line("Quand", esc(capFirst(D.isMultiDay(d) ? D.availabilityLabel(d) : D.dayLabel(d.date))) + `<br><span>${esc(D.timeSlotLabel(d))}</span>`)}
@@ -9197,7 +9211,7 @@ function page(texte) {
   const rgArt = (key) => self.IssueArt?.art(key, "rg-art") || "";
   const rgIco = (key, size = "") => `<span class="rg-ico ${size}" aria-hidden="true">${rgArt(key)}</span>`;
   const RG_FLAGS = [
-    { flag: "lavage", label: "Lavage", sub: "Complet ou intérieur", art: "Véhicule sale", service: "lavage" },
+    { flag: "lavage", label: "Lavage", sub: "Complet, extérieur ou intérieur", art: "Véhicule sale", service: "lavage" },
     { flag: "pareBrise", label: "Pare-brise", sub: "Seulement ceux qui changent les pare-brise", art: "Pare-brise", service: "pare-brise" },
     { flag: "interventions", label: "Interventions", sub: "Vérification, ampoule, AdBlue…", art: "svc-intervention", service: "intervention" },
     { flag: "hayon", label: "Contrôle hayon", sub: "Celui qui contrôle les hayons", art: "svc-hayon", service: "hayon" },
@@ -10202,7 +10216,7 @@ function page(texte) {
     return `<div class="ret-sheet wash-sheet" data-wash-key="${esc(it.key)}">
       <dl class="ret-sh-info">${rows.map(([k, val]) => `<div><dt>${k}</dt><dd>${val}</dd></div>`).join("")}</dl>
       <div class="wash-pick"><p class="sheet-label">Quand</p>${seg("washDay", [[today(), "Aujourd'hui"], [D.addDays(today(), 1), "Demain"]])}</div>
-      <div class="wash-pick"><p class="sheet-label">Lavage</p>${seg("washKind", D.WASH_KINDS.map((k) => [k.id, k.label.replace("Lavage ", "")]).map(([v, l]) => [v, l.charAt(0).toUpperCase() + l.slice(1)]))}</div>
+      <div class="wash-pick"><p class="sheet-label">Lavage</p>${seg("washKind", D.WASH_KINDS.map((k) => [k.id, k.short]))}</div>
       <div class="ret-sh-acts">${retBtn({ act: "wash-ok", label: "Valider le lavage", primary: true, check: true }, it.key)}</div>
     </div>`;
   }

@@ -74,10 +74,12 @@
     // Le type de prestation en icône en volume (même famille que « Signaler »), dans une tuile en relief.
     const SERVICE_ART = { lavage: "Véhicule sale", "pare-brise": "Pare-brise", intervention: "svc-intervention", hayon: "svc-hayon" };
     const serviceTile = (d, cls = "svc-tile") => `<span class="${cls}" aria-hidden="true">${self.IssueArt?.art(SERVICE_ART[d.service] || "svc-intervention", "svc-art") || ""}</span>`;
+    // « Lavage complet » stays plain text; an outside-only or inside-only wash gets a tag the provider cannot miss.
+    const kindHtml = (d) => (D.washPartOf(d) ? `Lavage <span class="wash-part">${esc(D.washPartOf(d))}</span>` : esc(D.jobLabel(d)));
     // withTime: the slot on the right (« Aujourd'hui », where date and site are already given by the section).
     function jobHead(d, { withTime = false } = {}) {
       return `<div class="job-head">${serviceTile(d)}
-        <div class="job-id"><div class="job-line">${plateTag(d.plaque)}${withTime ? `<span class="job-time">${esc(slot(d))}</span>` : ""}</div>${modelHtml(d)}<span class="job-kind">${esc(D.jobLabel(d))}</span>
+        <div class="job-id"><div class="job-line">${plateTag(d.plaque)}${withTime ? `<span class="job-time">${esc(slot(d))}</span>` : ""}</div>${modelHtml(d)}<span class="job-kind">${kindHtml(d)}</span>
         ${D.isLate(d, today()) ? `<span class="late-pill">${icon("alert")}En retard · prévu ${esc(D.shortDate(D.lastDay(d)))}</span>` : ""}</div></div>`;
     }
     function jobMeta(d, { withDate = true, withSite = true } = {}) {
@@ -144,7 +146,7 @@
       const note = (rows) => `<label class="sheet-group"><span class="sheet-label">${a.noteLabel || "Un mot pour l'équipe"} <i>facultatif</i></span>${rows
         ? `<textarea class="sheet-input" data-note rows="3" maxlength="${D.PROBLEM_TEXT_MAX}" placeholder="${a.ph}">${esc(dr.note || "")}</textarea>`
         : `<input class="sheet-input" data-note value="${esc(dr.note || "")}" placeholder="${a.ph}" maxlength="${D.PROBLEM_TEXT_MAX}">`}</label>`;
-      const veh = `<div class="act-veh">${serviceTile(d, "svc-tile sm")}<span>${plateTag(d.plaque)}<small>${esc([D.vehicleLabel(d), D.jobLabel(d)].filter(Boolean).join(" · "))}</small></span></div>`;
+      const veh = `<div class="act-veh">${serviceTile(d, "svc-tile sm")}<span>${plateTag(d.plaque)}<small>${[esc(D.vehicleLabel(d)), kindHtml(d)].filter(Boolean).join(" · ")}</small></span></div>`;
       let fields = "";
       if (kind === "problem") fields = `<label class="sheet-group"><span class="sheet-label">Qu'est-ce qui ne va pas ?</span><textarea class="sheet-input" data-note rows="3" maxlength="${D.PROBLEM_TEXT_MAX}" placeholder="Ex. impact sur l'aile avant droite, pneu arrière gauche à plat, voyant moteur allumé">${esc(dr.note || "")}</textarea></label>${photosPicker(dr.photos || [], dr.photoBusy, "photo")}`;
       else if (kind === "date") fields = `<fieldset class="sheet-group day-set"><legend class="sheet-label">Nouvelle date</legend>
@@ -200,7 +202,7 @@
     function askFacts(d) {
       return `<ul class="ask-facts">
         <li><span class="ask-glyph" aria-hidden="true">${icon("pin")}</span><span class="ask-fact"><b>${esc(d.site || "Site à préciser")}</b>${d.adresse ? `<small>${esc(d.adresse)}</small>` : ""}</span></li>
-        <li>${serviceTile(d, "svc-tile xs")}<span class="ask-fact"><span class="ask-plate">${plateTag(d.plaque)}<em>${esc(D.jobLabel(d))}</em></span>${modelHtml(d)}</span></li>
+        <li>${serviceTile(d, "svc-tile xs")}<span class="ask-fact"><span class="ask-plate">${plateTag(d.plaque)}<em>${kindHtml(d)}</em></span>${modelHtml(d)}</span></li>
       </ul>`;
     }
     const askAlt = (kind, id, label) => `<button type="button" class="ask-alt" data-act="${kind}" data-id="${esc(id)}"><span class="ask-alt-art" aria-hidden="true">${self.IssueArt?.art(ACT_ART[kind], "act-art") || ""}</span>${label}</button>`;
@@ -249,7 +251,7 @@
       return `<li class="done-item">${serviceTile(d, "svc-tile xs")}
         <div class="done-main"><div class="done-line">${plateTag(d.plaque)}${time ? `<time class="done-time">${esc(time)}</time>` : ""}</div>
           <b class="done-model">${esc(name || D.jobLabel(d))}${size ? `<span> · ${esc(size)}</span>` : ""}</b>
-          <small class="done-sub">${esc([name ? D.jobLabel(d) : "", d.site].filter(Boolean).join(" · "))}</small>
+          <small class="done-sub">${[name ? kindHtml(d) : "", esc(d.site)].filter(Boolean).join(" · ")}</small>
           ${problemLines(d)}${acts}</div>
         ${d.retour?.preuve ? `<button type="button" class="done-proof" data-proof="${esc(d.retour.preuve)}" aria-label="Voir la photo de ${esc(d.plaque)}">${icon("image")}</button>` : ""}</li>`;
     }
@@ -334,7 +336,7 @@
         <button type="button" class="up-row" data-veh="${esc(d.id)}" aria-haspopup="dialog" aria-label="${esc(`${d.plaque || "Véhicule"}, ${D.jobLabel(d)}, ${d.site || "site à préciser"} : voir et agir`)}">
           ${serviceTile(d, "svc-tile sm")}
           <span class="up-id"><span class="up-line">${plateTag(d.plaque)}<span class="up-time">${esc(d.date ? slot(d) : "")}</span></span>
-            <span class="up-what"><b>${esc(D.vehicleLabel(d) || "Modèle non précisé")}</b> · ${esc(D.jobLabel(d))}</span>
+            <span class="up-what"><b>${esc(D.vehicleLabel(d) || "Modèle non précisé")}</b> · ${kindHtml(d)}</span>
             <span class="up-where">${icon("pin")}<span>${esc(d.site || "Site à préciser")}${late ? ` · ${esc(late)}` : ""}</span></span>
             ${flags ? `<span class="up-flags">${flags}</span>` : ""}</span>
           <span class="up-chev" aria-hidden="true">${icon("chev-r")}</span>
@@ -345,7 +347,7 @@
     // La feuille d'un véhicule d'« À venir » : tout ce que la carte compacte ne montre pas, puis les actions.
     function vehBody(d) {
       return `<div class="act-sheet veh-sheet" data-asheet>
-        <div class="act-veh">${serviceTile(d, "svc-tile sm")}<span>${plateTag(d.plaque)}<small>${esc([D.vehicleLabel(d), D.jobLabel(d)].filter(Boolean).join(" · "))}</small></span></div>
+        <div class="act-veh">${serviceTile(d, "svc-tile sm")}<span>${plateTag(d.plaque)}<small>${[esc(D.vehicleLabel(d)), kindHtml(d)].filter(Boolean).join(" · ")}</small></span></div>
         <div class="veh-info">${jobMeta(d)}${photosStrip(d)}${answerLine(d)}${problemLines(d)}</div>
         ${state.busy.has(d.id) ? busyLine : `<div class="job-actions">
           <button type="button" class="primary big ok-btn" data-act="done" data-id="${esc(d.id)}"><span class="ok-badge" aria-hidden="true">${icon("check")}</span>Prestation réalisée</button>

@@ -760,7 +760,7 @@
     input.focus(); input.setSelectionRange(input.value.length, input.value.length);
   });
   $("#svcSeg").innerHTML = D.SERVICES.map((s, i) => `<label><input type="radio" name="svc" id="svc-${s.id}" value="${s.id}" ${i === 0 ? "checked" : ""}><span>${s.label}</span></label>`).join("");
-  $("#washSeg").innerHTML = D.WASH_KINDS.map((k, i) => `<label><input type="radio" name="wash" id="wash-${k.id}" value="${k.id}" ${i === 0 ? "checked" : ""}><span>${k.label.replace("Lavage ", "")}</span></label>`).join("");
+  $("#washSeg").innerHTML = D.WASH_KINDS.map((k, i) => `<label><input type="radio" name="wash" id="wash-${k.id}" value="${k.id}" ${i === 0 ? "checked" : ""}><span>${k.short}</span></label>`).join("");
 
   // ================= team sheet: a card over the screen (bottom on phone, right-hand panel on computer) =================
   // Same look as the providers' sheets (.presta-sheet). Built once; open() swaps its content. Drag the grabber down to close.
@@ -919,9 +919,11 @@
     return `<section class="plan-site"><header class="plan-site-head"><h3>${esc(site)}<em>${items.filter(D.isActive).length}</em></h3>${address ? `<span>${esc(address)}</span>` : ""}</header>
       <div class="plan-list">${items.map(vehicleRow).join("")}</div></section>`;
   }
+  // An outside-only or inside-only wash gets a small tag next to the job (« Lavage · Extérieur seul »).
+  const kindHtml = (d) => (D.washPartOf(d) ? `Lavage <span class="wash-part">${esc(D.washPartOf(d))}</span>` : esc(D.jobLabel(d)));
   function vehicleRow(d) {
     const thumb = D.isWindshield(d) ? modelPhotos(d)[0]?.thumb : null;
-    const what = [D.vehicleLabel(d) || "Modèle non précisé", D.jobLabel(d)].filter(Boolean).join(" · ");
+    const what = [esc(D.vehicleLabel(d) || "Modèle non précisé"), kindHtml(d)].join(" · ");
     const sub = [d.adresse && d.adresse !== D.siteAddress(state.sites, d.site) ? d.adresse : "", D.isMultiDay(d) ? `Dispo jusqu'au ${D.shortDate(D.lastDay(d))}` : "", d.tache && d.service === "intervention" ? d.tache : "", d.notes].filter(Boolean).join(" · ");
     const answer = planAnswer(d);
     const problems = openProblemsOf(d);
@@ -933,7 +935,7 @@
       ${serviceTile(d)}
       <span class="plan-row-main">
         <span class="plan-row-line">${plateTag(d.plaque)}<span class="plan-time">${esc(D.timeSlotLabel(d).replace(/^de /, ""))}</span></span>
-        <span class="plan-what">${esc(what)}${state.providerFilter ? "" : `<span class="plan-who"> · ${esc(d.prestataire || "")}</span>`}</span>
+        <span class="plan-what">${what}${state.providerFilter ? "" : `<span class="plan-who"> · ${esc(d.prestataire || "")}</span>`}</span>
         ${sub ? `<span class="plan-sub">${esc(sub)}</span>` : ""}
         ${flags ? `<span class="plan-flags">${flags}</span>` : ""}
       </span>
@@ -962,7 +964,7 @@
         <a class="plan-link" href="#retours" data-team-sheet-close>Voir dans Retours</a></section>` : "";
     const steps = state.canWrite && d.statut !== "annulee" ? `<section><p class="sheet-label">Statut</p>
         <div class="plan-steps" role="group" aria-label="Statut">${PLAN_STEPS.map((s) => `<button type="button" data-plan-status="${s}" aria-pressed="${d.statut === s}" class="${PLAN_TONE[s] || "mid"}"><i aria-hidden="true"></i>${esc(D.statusOf(s).label)}</button>`).join("")}</div></section>` : "";
-    return `<div class="plan-fiche-head">${serviceTile(d, "sm")}<div>${plateTag(d.plaque)}<p>${esc([D.vehicleLabel(d), D.jobLabel(d)].filter(Boolean).join(" · "))}</p></div>${planStatus(d)}</div>
+    return `<div class="plan-fiche-head">${serviceTile(d, "sm")}<div>${plateTag(d.plaque)}<p>${[esc(D.vehicleLabel(d)), kindHtml(d)].filter(Boolean).join(" · ")}</p></div>${planStatus(d)}</div>
       ${problemBox}${answerBox}
       <dl class="plan-kvs">
         ${line("Quand", esc(capFirst(D.isMultiDay(d) ? D.availabilityLabel(d) : D.dayLabel(d.date))) + `<br><span>${esc(D.timeSlotLabel(d))}</span>`)}
@@ -2382,7 +2384,7 @@
   const rgArt = (key) => self.IssueArt?.art(key, "rg-art") || "";
   const rgIco = (key, size = "") => `<span class="rg-ico ${size}" aria-hidden="true">${rgArt(key)}</span>`;
   const RG_FLAGS = [
-    { flag: "lavage", label: "Lavage", sub: "Complet ou intérieur", art: "Véhicule sale", service: "lavage" },
+    { flag: "lavage", label: "Lavage", sub: "Complet, extérieur ou intérieur", art: "Véhicule sale", service: "lavage" },
     { flag: "pareBrise", label: "Pare-brise", sub: "Seulement ceux qui changent les pare-brise", art: "Pare-brise", service: "pare-brise" },
     { flag: "interventions", label: "Interventions", sub: "Vérification, ampoule, AdBlue…", art: "svc-intervention", service: "intervention" },
     { flag: "hayon", label: "Contrôle hayon", sub: "Celui qui contrôle les hayons", art: "svc-hayon", service: "hayon" },
@@ -3387,7 +3389,7 @@
     return `<div class="ret-sheet wash-sheet" data-wash-key="${esc(it.key)}">
       <dl class="ret-sh-info">${rows.map(([k, val]) => `<div><dt>${k}</dt><dd>${val}</dd></div>`).join("")}</dl>
       <div class="wash-pick"><p class="sheet-label">Quand</p>${seg("washDay", [[today(), "Aujourd'hui"], [D.addDays(today(), 1), "Demain"]])}</div>
-      <div class="wash-pick"><p class="sheet-label">Lavage</p>${seg("washKind", D.WASH_KINDS.map((k) => [k.id, k.label.replace("Lavage ", "")]).map(([v, l]) => [v, l.charAt(0).toUpperCase() + l.slice(1)]))}</div>
+      <div class="wash-pick"><p class="sheet-label">Lavage</p>${seg("washKind", D.WASH_KINDS.map((k) => [k.id, k.short]))}</div>
       <div class="ret-sh-acts">${retBtn({ act: "wash-ok", label: "Valider le lavage", primary: true, check: true }, it.key)}</div>
     </div>`;
   }

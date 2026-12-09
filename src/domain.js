@@ -148,8 +148,10 @@
 
   // ---------- labels ----------
   const serviceOf = (id) => SERVICES.find((s) => s.id === id) || SERVICES[0];
-  // A wash is complete (outside and inside) unless the request says inside only; each has its own price.
-  const WASH_KINDS = [{ id: "complet", label: "Lavage complet" }, { id: "interieur", label: "Lavage intérieur" }];
+  // A wash is complete (outside and inside) unless the request says outside only or inside only; each has its own price.
+  const WASH_KINDS = [{ id: "complet", label: "Lavage complet", short: "Complet" }, { id: "exterieur", label: "Lavage extérieur", short: "Extérieur" }, { id: "interieur", label: "Lavage intérieur", short: "Intérieur" }];
+  // Washes that are not complete get a small tag (« Extérieur seul ») wherever the provider and the team see the request.
+  const washPartOf = (d) => (d && d.service === "lavage" && washKindOf(d).id !== "complet" ? washKindOf(d).short + " seul" : "");
   const washKindOf = (d) => WASH_KINDS.find((k) => k.id === d.formule) || WASH_KINDS[0];
   const isWash = (d) => d.service === "lavage";
   const jobLabel = (d) => (isWash(d) ? washKindOf(d).label : serviceOf(d.service).label);
@@ -1287,7 +1289,7 @@
     lastDay, isMultiDay, isAvailableOn, availabilityLabel,
     plateKey, normalizePlate, platesInText, replyPlates, PLATE_SEARCH_MIN, plateLookup, isFullPlate,
     fleetLabel, fleetIndex, modelKey, uniqueModels, baseModel, fleetBases, fleetVariants, normalizeSites, siteAddress, parseSiteList, mergeSites,
-    serviceOf, WASH_KINDS, washKindOf, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
+    serviceOf, WASH_KINDS, washKindOf, washPartOf, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
     groupBy, groupBySite, vehiclesOnDay, missingFields, statusTimestamps,
     requestMessage, duplicatePlates, dayListMessage, verificationMessage, whatsappLink, WHATSAPP_TARGETS, photoSheetLayout, squareSheetOptions,
     monthlyReport, invoiceLines, monthlySummaryMessage, EXPORT_HEADER, exportRow, toTsv, toCsv,

@@ -12,7 +12,7 @@ test("un mail de lavage devient une demande complète", () => {
   assert.deepEqual(M.lireMail("Prise de rendez-vous GS-487-PR", CORPS), {
     source: "mail", statut: "envoyee", service: "lavage", plaque: "GS-487-PR", modeleMail: "M20H-DVL", km: 119570,
     date: "2026-11-12", debut: "18:30", dateFin: "2026-11-12", fin: "22:00",
-    tache: "Lavage extérieur + Lavage intérieur", garageMail: "Du sol au toit 78&92",
+    formule: "complet", tache: "Lavage extérieur + Lavage intérieur", garageMail: "Du sol au toit 78&92",
   });
 });
 
@@ -159,4 +159,11 @@ test("le garage rattaché dans Réglages donne le prestataire et le site dès l'
   assert.deepEqual(M.rattachement("Allo Pare-Brise Lille", garages), {}, "garage pas encore rattaché : l'appli complète comme avant");
   assert.deepEqual(M.lireGarages(undefined), []);
   assert.equal(M.idPrestataire("Allo Pare-Brisé 78"), "allo-pare-brise-78", "même identifiant que l'appli");
+});
+
+test('la formule du lavage vient des lignes du mail', () => {
+  assert.equal(M.formuleDe(['Lavage extérieur']), 'exterieur');
+  assert.equal(M.formuleDe(['Lavage intérieur']), 'interieur');
+  assert.equal(M.formuleDe(['Lavage extérieur', 'Lavage intérieur']), 'complet');
+  assert.equal(M.formuleDe(['Lavage']), 'complet');
 });
