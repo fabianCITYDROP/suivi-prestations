@@ -1302,7 +1302,16 @@
   const chosenGlass = () => document.querySelector('input[name="glass"]:checked')?.value || "pare-brise";
   const chosenSide = () => document.querySelector('input[name="side"]:checked')?.value || "";
   // Custode / vitre: the position is asked too (avant droite…); a windshield has none.
-  function syncGlassRow() { $("#sideRow").hidden = !D.GLASS_KINDS.find((k) => k.id === chosenGlass())?.sided; }
+  // A custode is at the front on a van: only « Avant gauche / Avant droite », all four on a minibus or a 208.
+  function syncGlassRow() {
+    $("#sideRow").hidden = !D.GLASS_KINDS.find((k) => k.id === chosenGlass())?.sided;
+    const plate = field("plaque").value;
+    const shown = D.glassSidesFor({ vitre: chosenGlass(), modele: selectedFleetModel().modele }, plate ? knownOf(plate) : null).map((x) => x.id);
+    document.querySelectorAll('input[name="side"]').forEach((r) => {
+      r.closest("label").hidden = !shown.includes(r.value);
+      if (!shown.includes(r.value) && r.checked) r.checked = false;
+    });
+  }
   function glassFields() {
     const kind = D.GLASS_KINDS.find((k) => k.id === chosenGlass());
     if (!kind || kind.id === "pare-brise") return {};
@@ -1444,6 +1453,7 @@
   }
 
   function renderFormSide() {
+    if (chosenService() === "pare-brise") syncGlassRow();
     const d = readForm();
     const others = readExtras().map((x) => groupMember(d, x));
     const vehicles = D.isWindshield(d) ? [d, ...others] : [];

@@ -1098,3 +1098,10 @@ test("vitrage : une custode et un pare-brise le même jour ne sont pas un doublo
   assert.equal(D.existingDuplicate({ plaque: "HJ-954-EL", service: "pare-brise", vitre: "custode", cote: "avant-droite", date: "2026-12-12" }, existing), null);
   assert.ok(D.existingDuplicate({ plaque: "HJ-954-EL", service: "pare-brise", date: "2026-12-12" }, existing));
 });
+test("custode : avant seulement sur un utilitaire, les quatre sur un minibus ou une 208", () => {
+  const ids = (d, v) => D.glassSidesFor(d, v).map((x) => x.id);
+  assert.deepEqual(ids({ service: "pare-brise", vitre: "custode", modele: "Opel Movano 2023" }), ["avant-gauche", "avant-droite"]);
+  assert.equal(ids({ service: "pare-brise", vitre: "custode" }, { code: "MINIBUS-9P" }).length, 4);
+  assert.equal(ids({ service: "pare-brise", vitre: "custode", modele: "Peugeot 208" }).length, 4);
+  assert.equal(ids({ service: "pare-brise", vitre: "vitre", modele: "Opel Movano 2023" }).length, 4, "une vitre peut être à l'arrière");
+});
