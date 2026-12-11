@@ -2624,5 +2624,5 @@ body.presta-mode .theme-btn + .power-btn { margin-left: -2px; }
 .seg.nd-seg-2 label { display: flex; }
 .seg.nd-seg-2 span { flex: 1; text-align: center; }
 #sideRow { display: flex; flex-direction: column; gap: 10px; }
-#sideRow[hidden] { display: none; }
+#sideRow[hidden], .seg.nd-seg-2 label[hidden] { display: none; }
 </style>

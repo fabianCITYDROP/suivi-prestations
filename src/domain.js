@@ -178,6 +178,10 @@
     if (front == null || right == null) return "";
     return `${front ? "avant" : "arriere"}-${right ? "droite" : "gauche"}`;
   }
+  // Custodes are at the front on the vans; only the minibuses and the 208 also have rear ones (Fabian, 2026-12-11).
+  // vehicle = what the app knows of the plate (its Metabase code « MINIBUS-9P », « 208 »…).
+  const hasRearCustodes = (d, vehicle) => /minibus|\b208\b/i.test([d?.modele, d?.modeleMail, vehicle?.modele, vehicle?.code].filter(Boolean).join(" "));
+  const glassSidesFor = (d, vehicle) => (glassKindOf(d).id === "custode" && !hasRearCustodes(d, vehicle) ? GLASS_SIDES.filter((x) => x.id.startsWith("avant")) : GLASS_SIDES);
   const glassKindOf = (d) => GLASS_KINDS.find((k) => k.id === (d.vitre || glassInText(d.tache))) || GLASS_KINDS[0];
   const glassSideOf = (d) => (glassKindOf(d).sided ? GLASS_SIDES.find((s) => s.id === (d.cote || sideInText(d.tache))) || null : null);
   const glassLabel = (d) => [glassKindOf(d).label, glassSideOf(d)?.label.toLowerCase()].filter(Boolean).join(" ");
@@ -710,6 +714,7 @@
     { words: ["allo"], lines: [
       { service: "pare-brise", cubageMin: null, cubageMax: 11, prixHT: 320 },
       { service: "pare-brise", cubageMin: 12, cubageMax: null, prixHT: 360 },
+      { service: "pare-brise", vitre: "custode", cubageMin: null, cubageMax: null, prixHT: 125 }, // 150 € TTC (Fabian, 2026-12-11)
       WASH("complet", 37), WASH("interieur", 25)] },
     { words: ["khalid"], lines: [WASH("complet", 42), WASH("interieur", 25)] },
     { words: ["dsat", "toit"], lines: [WASH("complet", 42), WASH("interieur", 25)] },
@@ -1345,7 +1350,7 @@
     lastDay, isMultiDay, isAvailableOn, availabilityLabel,
     plateKey, normalizePlate, platesInText, replyPlates, PLATE_SEARCH_MIN, plateLookup, isFullPlate,
     fleetLabel, fleetIndex, modelKey, uniqueModels, baseModel, fleetBases, fleetVariants, normalizeSites, siteAddress, parseSiteList, mergeSites,
-    serviceOf, GLASS_KINDS, GLASS_SIDES, isGlass, glassKindOf, glassSideOf, glassLabel, glassInText, sideInText, WASH_KINDS, ASKED_WASH_KINDS, washKindOf, DONE_PARTS, donePartOf, canBeHalfDone, donePrice, billedPrice, billedLabel, halfPricePatch, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
+    serviceOf, GLASS_KINDS, GLASS_SIDES, isGlass, glassKindOf, glassSideOf, glassLabel, glassInText, hasRearCustodes, glassSidesFor, sideInText, WASH_KINDS, ASKED_WASH_KINDS, washKindOf, DONE_PARTS, donePartOf, canBeHalfDone, donePrice, billedPrice, billedLabel, halfPricePatch, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
     groupBy, groupBySite, vehiclesOnDay, missingFields, statusTimestamps,
     requestMessage, duplicatePlates, dayListMessage, verificationMessage, whatsappLink, WHATSAPP_TARGETS, photoSheetLayout, squareSheetOptions,
     monthlyReport, invoiceLines, monthlySummaryMessage, EXPORT_HEADER, exportRow, toTsv, toCsv,
