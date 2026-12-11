@@ -714,6 +714,7 @@
     { words: ["allo"], lines: [
       { service: "pare-brise", cubageMin: null, cubageMax: 11, prixHT: 320 },
       { service: "pare-brise", cubageMin: 12, cubageMax: null, prixHT: 360 },
+      { service: "pare-brise", vitre: "custode", cubageMin: null, cubageMax: null, prixHT: 125 }, // 150 € TTC (Fabian, 2026-12-11)
       WASH("complet", 37), WASH("interieur", 25)] },
     { words: ["khalid"], lines: [WASH("complet", 42), WASH("interieur", 25)] },
     { words: ["dsat", "toit"], lines: [WASH("complet", 42), WASH("interieur", 25)] },
