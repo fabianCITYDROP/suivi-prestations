@@ -6,7 +6,8 @@
 })(typeof self !== "undefined" ? self : this, function () {
   const SERVICES = [
     // Windshields only go to the providers ticked "Pare-brise" in Réglages (ALLO pare-brise 78 by default).
-    { id: "pare-brise", label: "Pare-brise", title: "remplacement pare-brise", onRequest: "pareBrise" },
+    // Since 2026-12-11 the same service also covers custodes and side windows (see GLASS_KINDS); the id stays "pare-brise".
+    { id: "pare-brise", label: "Vitrage", title: "remplacement vitrage", onRequest: "pareBrise" },
     // Washes only go to the providers ticked "Lavage" in Réglages (every washer by default, never a tailgate-only provider).
     { id: "lavage", label: "Lavage", title: "lavage véhicule", onRequest: "lavage" },
     // Any other job on a vehicle (check, bulb, oil, AdBlue…), only for the providers who do them.
@@ -154,10 +155,37 @@
   const ASKED_WASH_KINDS = WASH_KINDS.filter((k) => !k.notAsked);
   const washKindOf = (d) => WASH_KINDS.find((k) => k.id === d.formule) || WASH_KINDS[0];
   const isWash = (d) => d.service === "lavage";
-  const jobLabel = (d) => (isWash(d) ? washKindOf(d).label : serviceOf(d.service).label);
-  const jobTitle = (d) => (isWash(d) ? washKindOf(d).label.toLowerCase() : serviceOf(d.service).title);
+  // Glass work (Fabian, 2026-12-11: Allo also changes custodes and side windows). Stored as `vitre` (+ `cote` for a custode
+  // or a window). No `vitre` = windshield, as before. A request read from a mail has only its task text: the glass and
+  // side are read from it (« Remplacement custode avant droite », « vitre AVG »…). Each glass has its own price line.
+  const GLASS_KINDS = [{ id: "pare-brise", label: "Pare-brise" }, { id: "custode", label: "Custode", sided: true }, { id: "vitre", label: "Vitre latérale", sided: true }];
+  const GLASS_SIDES = [{ id: "avant-gauche", label: "Avant gauche" }, { id: "avant-droite", label: "Avant droite" },
+    { id: "arriere-gauche", label: "Arrière gauche" }, { id: "arriere-droite", label: "Arrière droite" }];
+  const isGlass = (d) => (d.service || "pare-brise") === "pare-brise";
+  const plainText = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  function glassInText(text) {
+    const t = plainText(text).replace(/l[e]ve.?vitres?/g, "");
+    if (/custode/.test(t)) return "custode";
+    if (/pare.?brise/.test(t)) return "pare-brise";
+    if (/\bvitre|\bglace\b|vitrage/.test(t)) return "vitre";
+    return "";
+  }
+  function sideInText(text) {
+    const t = plainText(text);
+    const short = t.match(/\b(av|ar)\.?\s?(d|g)\b/);
+    const front = short ? short[1] === "av" : /\bavant\b|\bav\b/.test(t) ? true : /\barriere\b|\barr?\b/.test(t) ? false : null;
+    const right = short ? short[2] === "d" : /\bdroit/.test(t) ? true : /\bgauche\b/.test(t) ? false : null;
+    if (front == null || right == null) return "";
+    return `${front ? "avant" : "arriere"}-${right ? "droite" : "gauche"}`;
+  }
+  const glassKindOf = (d) => GLASS_KINDS.find((k) => k.id === (d.vitre || glassInText(d.tache))) || GLASS_KINDS[0];
+  const glassSideOf = (d) => (glassKindOf(d).sided ? GLASS_SIDES.find((s) => s.id === (d.cote || sideInText(d.tache))) || null : null);
+  const glassLabel = (d) => [glassKindOf(d).label, glassSideOf(d)?.label.toLowerCase()].filter(Boolean).join(" ");
+  const jobLabel = (d) => (isWash(d) ? washKindOf(d).label : isGlass(d) ? glassLabel(d) : serviceOf(d.service).label);
+  const jobTitle = (d) => (isWash(d) ? washKindOf(d).label.toLowerCase() : isGlass(d) ? `remplacement ${glassLabel(d).toLowerCase()}` : serviceOf(d.service).title);
   const statusOf = (id) => STATUSES.find((s) => s.id === id) || STATUSES[0];
-  const isWindshield = (d) => (d.service || "pare-brise") === "pare-brise";
+  // Windshield only: the model's windshield photos go with it (not with a custode or a side window).
+  const isWindshield = (d) => isGlass(d) && glassKindOf(d).id === "pare-brise";
   const isActive = (d) => d.statut !== "annulee";
   const isOpen = (d) => !CLOSED_STATUSES.includes(d.statut);
   const siteOf = (d) => d.site || NO_SITE;
@@ -195,6 +223,7 @@
     if (!d.site && !d.adresse) missing.push("le site");
     if (!d.prestataire) missing.push("le prestataire");
     if (isIntervention(d) && !d.tache) missing.push("ce qu'il faut faire");
+    if (isGlass(d) && glassKindOf(d).sided && !glassSideOf(d)) missing.push("la position de la vitre");
     return missing;
   }
   const SENT_OR_LATER = ["envoyee", "confirmee", "realisee"];
@@ -252,6 +281,7 @@
       && !["annulee", "realisee"].includes(d.statut)
       && plateKey(d.plaque) === key
       && (d.service || "pare-brise") === (candidate.service || "pare-brise")
+      && (!isGlass(candidate) || glassLabel(d) === glassLabel(candidate))
       && (!isIntervention(candidate) || (d.tache || "").trim().toLowerCase() === (candidate.tache || "").trim().toLowerCase())
       && d.date <= lastDay(candidate) && candidate.date <= lastDay(d)) || null;
   }
@@ -651,6 +681,7 @@
   const priceMatches = (line, d) => {
     if ((line.service || "pare-brise") !== (d.service || "pare-brise")) return false;
     if (isWash(line) && washKindOf(line).id !== washKindOf(d).id) return false;
+    if (isGlass(line) && glassKindOf(line).id !== glassKindOf(d).id) return false;
     const cubage = d.cubage == null || d.cubage === "" ? null : +d.cubage;
     if (line.cubageMin == null && line.cubageMax == null) return true;
     if (cubage == null) return false;
@@ -685,6 +716,7 @@
     { words: ["asg"], lines: [WASH("complet", 42), WASH("interieur", 25)] },
   ];
   const sameKind = (a, b) => (a.service || "pare-brise") === (b.service || "pare-brise") && washKindOf(a).id === washKindOf(b).id
+    && glassKindOf(a).id === glassKindOf(b).id
     && (a.cubageMin ?? null) === (b.cubageMin ?? null) && (a.cubageMax ?? null) === (b.cubageMax ?? null);
   // [{name, add: [lines]}] for each provider of the app that is missing some of the agreed prices.
   function missingKnownPrices(providerNames, pricesOf) {
@@ -703,7 +735,8 @@
   function providerFields(fields, previous, pricesOf) {
     const prestataireId = providerId(fields.prestataire);
     const same = previous && previous.prestataireId === prestataireId && (previous.service || "pare-brise") === (fields.service || "pare-brise")
-      && String(previous.cubage ?? "") === String(fields.cubage ?? "") && washKindOf(previous).id === washKindOf(fields).id;
+      && String(previous.cubage ?? "") === String(fields.cubage ?? "") && washKindOf(previous).id === washKindOf(fields).id
+      && glassKindOf(previous).id === glassKindOf(fields).id;
     const prixHT = same && previous.prixHT != null ? previous.prixHT : priceFor(pricesOf(prestataireId), fields);
     return { prestataireId, prixHT };
   }
@@ -1312,7 +1345,7 @@
     lastDay, isMultiDay, isAvailableOn, availabilityLabel,
     plateKey, normalizePlate, platesInText, replyPlates, PLATE_SEARCH_MIN, plateLookup, isFullPlate,
     fleetLabel, fleetIndex, modelKey, uniqueModels, baseModel, fleetBases, fleetVariants, normalizeSites, siteAddress, parseSiteList, mergeSites,
-    serviceOf, WASH_KINDS, ASKED_WASH_KINDS, washKindOf, DONE_PARTS, donePartOf, canBeHalfDone, donePrice, billedPrice, billedLabel, halfPricePatch, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
+    serviceOf, GLASS_KINDS, GLASS_SIDES, isGlass, glassKindOf, glassSideOf, glassLabel, glassInText, sideInText, WASH_KINDS, ASKED_WASH_KINDS, washKindOf, DONE_PARTS, donePartOf, canBeHalfDone, donePrice, billedPrice, billedLabel, halfPricePatch, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
     groupBy, groupBySite, vehiclesOnDay, missingFields, statusTimestamps,
     requestMessage, duplicatePlates, dayListMessage, verificationMessage, whatsappLink, WHATSAPP_TARGETS, photoSheetLayout, squareSheetOptions,
     monthlyReport, invoiceLines, monthlySummaryMessage, EXPORT_HEADER, exportRow, toTsv, toCsv,

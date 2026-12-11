@@ -1061,3 +1061,40 @@ test("the invoice counts a wash done halfway at the half's price, once known", (
   assert.deepEqual(lines.map((l) => [l.label, l.unit]), [["Lavage complet", 42], ["Lavage extérieur seul (complet demandé)", 20]]);
   assert.equal(D.amountsOf ? D.amountsOf([half]).unpriced : 1, 1, "half done without its price = sans prix");
 });
+
+// ---------- vitrage : pare-brise, custode, vitre latérale (2026-12-11) ----------
+test("vitrage : la vitre et sa position donnent le libellé, un pare-brise reste « Pare-brise »", () => {
+  assert.equal(D.jobLabel({ service: "pare-brise" }), "Pare-brise");
+  assert.equal(D.jobLabel({ service: "pare-brise", vitre: "custode", cote: "avant-droite" }), "Custode avant droite");
+  assert.equal(D.jobLabel({ service: "pare-brise", vitre: "vitre", cote: "arriere-gauche" }), "Vitre latérale arrière gauche");
+  assert.equal(D.jobTitle({ service: "pare-brise", vitre: "custode", cote: "avant-droite" }), "remplacement custode avant droite");
+  assert.ok(D.isWindshield({ service: "pare-brise" }));
+  assert.ok(!D.isWindshield({ service: "pare-brise", vitre: "custode" }), "pas de photos de pare-brise pour une custode");
+});
+test("vitrage : une demande venue d'un mail est lue dans la tâche", () => {
+  const d = (tache) => ({ service: "pare-brise", tache });
+  assert.equal(D.jobLabel(d("Remplacement custode avant droite")), "Custode avant droite");
+  assert.equal(D.jobLabel(d("Custode AVD")), "Custode avant droite");
+  assert.equal(D.jobLabel(d("Remplacement vitre arrière gauche")), "Vitre latérale arrière gauche");
+  assert.equal(D.jobLabel(d("Changement glace AR G")), "Vitre latérale arrière gauche");
+  assert.equal(D.jobLabel(d("Remplacement pare-brise")), "Pare-brise");
+  assert.equal(D.jobLabel(d("Remplacement custode")), "Custode");
+});
+test("vitrage : une custode sans position est refusée, avec position elle passe", () => {
+  const base = { plaque: "HJ-954-EL", date: "2026-12-12", site: "La Défense", prestataire: "ALLO pare-brise 78", service: "pare-brise", vitre: "custode" };
+  assert.ok(D.missingFields(base).includes("la position de la vitre"));
+  assert.deepEqual(D.missingFields({ ...base, cote: "avant-droite" }), []);
+  assert.deepEqual(D.missingFields({ ...base, vitre: undefined }), []);
+});
+test("vitrage : chaque vitre a son tarif, le pare-brise garde le sien", () => {
+  const prices = [{ service: "pare-brise", cubageMin: null, cubageMax: 11, prixHT: 320 }, { service: "pare-brise", vitre: "custode", cubageMin: null, cubageMax: null, prixHT: 150 }];
+  assert.equal(D.priceFor(prices, { service: "pare-brise", cubage: 6 }), 320);
+  assert.equal(D.priceFor(prices, { service: "pare-brise", vitre: "custode", cote: "avant-droite", cubage: 6 }), 150);
+  assert.equal(D.priceFor(prices, { service: "pare-brise", vitre: "vitre", cote: "avant-droite", cubage: 6 }), null, "pas de tarif vitre : pas de prix");
+  assert.equal(D.priceFor(prices, { service: "pare-brise", tache: "Remplacement custode avant droite", cubage: 6 }), 150, "mail lu dans la tâche");
+});
+test("vitrage : une custode et un pare-brise le même jour ne sont pas un doublon", () => {
+  const existing = [{ id: "a", plaque: "HJ-954-EL", service: "pare-brise", date: "2026-12-12", statut: "envoyee" }];
+  assert.equal(D.existingDuplicate({ plaque: "HJ-954-EL", service: "pare-brise", vitre: "custode", cote: "avant-droite", date: "2026-12-12" }, existing), null);
+  assert.ok(D.existingDuplicate({ plaque: "HJ-954-EL", service: "pare-brise", date: "2026-12-12" }, existing));
+});

@@ -760,6 +760,10 @@
     input.focus(); input.setSelectionRange(input.value.length, input.value.length);
   });
   $("#svcSeg").innerHTML = D.SERVICES.map((s, i) => `<label><input type="radio" name="svc" id="svc-${s.id}" value="${s.id}" ${i === 0 ? "checked" : ""}><span>${s.label}</span></label>`).join("");
+  $("#glassSeg").innerHTML = D.GLASS_KINDS.map((k, i) => `<label><input type="radio" name="glass" id="glass-${k.id}" value="${k.id}" ${i === 0 ? "checked" : ""}><span>${k.label.replace(" latérale", "")}</span></label>`).join("");
+  $("#sideSeg").innerHTML = D.GLASS_SIDES.map((k) => `<label><input type="radio" name="side" id="side-${k.id}" value="${k.id}"><span>${k.label}</span></label>`).join("");
+  $("#glassSeg").addEventListener("change", () => { syncGlassRow(); renderFormSide(); });
+  $("#sideSeg").addEventListener("change", () => renderFormSide());
   $("#washSeg").innerHTML = D.ASKED_WASH_KINDS.map((k, i) => `<label><input type="radio" name="wash" id="wash-${k.id}" value="${k.id}" ${i === 0 ? "checked" : ""}><span>${k.label.replace("Lavage ", "")}</span></label>`).join("");
 
   // ================= team sheet: a card over the screen (bottom on phone, right-hand panel on computer) =================
@@ -1159,6 +1163,8 @@
     else if (!allowed.includes(chosenService())) $("#svc-" + allowed[0]).checked = true;
     $("#taskRow").hidden = chosenService() !== "intervention";
     $("#washRow").hidden = chosenService() !== "lavage";
+    $("#glassRow").hidden = chosenService() !== "pare-brise";
+    syncGlassRow();
     renderChoiceTiles();
   }
 
@@ -1259,7 +1265,7 @@
     const before = demandeById(state.editingId);
     document.querySelectorAll("#ndProv [data-nd-prov]").forEach((b) => {
       const name = b.dataset.ndProv;
-      const prices = pricesOf(D.providerId(name)).filter((l) => (l.service || "pare-brise") === d.service);
+      const prices = pricesOf(D.providerId(name)).filter((l) => (l.service || "pare-brise") === d.service && (!D.isGlass(d) || D.glassKindOf(l).id === D.glassKindOf(d).id));
       const price = before && before.prestataire === name ? D.providerFields({ ...d, prestataire: name }, before, pricesOf).prixHT : D.priceFor(prices, { ...d, prestataire: name });
       b.querySelector(".nd-pv-price").textContent = price != null ? D.euros(price) + " HT" : prices.length ? "Prix selon le cubage" : d.service === "hayon" ? "Forfait mensuel" : "Pas de tarif";
     });
@@ -1293,6 +1299,15 @@
     renderFormSide();
   });
   const chosenWashKind = () => document.querySelector('input[name="wash"]:checked')?.value || "complet";
+  const chosenGlass = () => document.querySelector('input[name="glass"]:checked')?.value || "pare-brise";
+  const chosenSide = () => document.querySelector('input[name="side"]:checked')?.value || "";
+  // Custode / vitre: the position is asked too (avant droite…); a windshield has none.
+  function syncGlassRow() { $("#sideRow").hidden = !D.GLASS_KINDS.find((k) => k.id === chosenGlass())?.sided; }
+  function glassFields() {
+    const kind = D.GLASS_KINDS.find((k) => k.id === chosenGlass());
+    if (!kind || kind.id === "pare-brise") return {};
+    return { vitre: kind.id, ...(chosenSide() ? { cote: chosenSide() } : {}) };
+  }
   function selectedFleetModel() {
     const index = field("modele").value;
     return index === "" ? { modele: "", cubage: null } : state.fleet[+index];
@@ -1314,6 +1329,7 @@
       notes: field("notes").value.trim(),
       tache: chosenService() === "intervention" ? field("tache").value.trim() : "",
       ...(chosenService() === "lavage" ? { formule: chosenWashKind() } : {}),
+      ...(chosenService() === "pare-brise" ? glassFields() : {}),
     };
   }
   // ----- model picker: brand + model first, then cubage (year shown only when the cubage is ambiguous) -----
@@ -1408,6 +1424,9 @@
   function fillForm(d) {
     (document.getElementById("svc-" + d.service) || document.getElementById("svc-pare-brise")).checked = true;
     $("#wash-" + D.washKindOf(d).id).checked = true;
+    $("#glass-" + D.glassKindOf(d).id).checked = true;
+    document.querySelectorAll('input[name="side"]').forEach((r) => (r.checked = r.value === D.glassSideOf(d)?.id));
+    syncGlassRow();
     ["plaque", "adresse", "debut", "fin", "notes", "tache"].forEach((k) => (field(k).value = d[k] || ""));
     field("plaque").dataset.filledKey = D.plateKey(d.plaque);
     setAvailability(d.date, d.dateFin);
@@ -2387,7 +2406,7 @@
   const rgIco = (key, size = "") => `<span class="rg-ico ${size}" aria-hidden="true">${rgArt(key)}</span>`;
   const RG_FLAGS = [
     { flag: "lavage", label: "Lavage", sub: "Complet ou intérieur", art: "Véhicule sale", service: "lavage" },
-    { flag: "pareBrise", label: "Pare-brise", sub: "Seulement ceux qui changent les pare-brise", art: "Pare-brise", service: "pare-brise" },
+    { flag: "pareBrise", label: "Vitrage", sub: "Pare-brise, custodes et vitres", art: "Pare-brise", service: "pare-brise" },
     { flag: "interventions", label: "Interventions", sub: "Vérification, ampoule, AdBlue…", art: "svc-intervention", service: "intervention" },
     { flag: "hayon", label: "Contrôle hayon", sub: "Celui qui contrôle les hayons", art: "svc-hayon", service: "hayon" },
   ];
@@ -2699,8 +2718,9 @@
   // ----- prices (HT), per provider: the provider is the one whose sheet is open -----
   const pricesProvider = () => (rg.open?.startsWith("prov:") ? rg.open.slice(5) : defaultProvider());
   // One choice per price kind: windshield, complete wash, inside wash, intervention.
-  const priceKinds = () => D.SERVICES.flatMap((x) => (x.id === "lavage" ? D.WASH_KINDS.map((k) => ({ service: x.id, formule: k.id })) : [{ service: x.id }]))
-    .map((line) => [[line.service, line.formule].filter(Boolean).join(":"), line]);
+  const priceKinds = () => D.SERVICES.flatMap((x) => (x.id === "lavage" ? D.WASH_KINDS.map((k) => ({ service: x.id, formule: k.id }))
+    : x.id === "pare-brise" ? D.GLASS_KINDS.map((k) => (k.id === "pare-brise" ? { service: x.id } : { service: x.id, vitre: k.id })) : [{ service: x.id }]))
+    .map((line) => [[line.service, line.formule, line.vitre].filter(Boolean).join(":"), line]);
   async function savePrices(providerName, tarifs, message, undo) {
     if (!requireStore()) return;
     try { await state.store.saveProvider(D.providerId(providerName), { nom: providerName, tarifs }); undo ? undoable(message, undo) : toast(message); }
@@ -2891,7 +2911,7 @@
     if (box) {
       if (!requireStore()) return;
       const nom = box.dataset.prov, flag = box.dataset.provFlag;
-      const what = { hayon: "des contrôles hayon", pareBrise: "des pare-brise", lavage: "des lavages" }[flag] || "des interventions";
+      const what = { hayon: "des contrôles hayon", pareBrise: "du vitrage", lavage: "des lavages" }[flag] || "des interventions";
       try { await state.store.saveProvider(D.providerId(nom), { nom, [flag]: box.checked }); toast(box.checked ? `${nom} peut recevoir ${what}` : `${nom} ne reçoit plus ${what.replace(/^des /, "de ")}`); }
       catch (err) { box.checked = !box.checked; reportWriteError(err); }
       return;

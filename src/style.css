@@ -2619,4 +2619,10 @@ body.presta-mode .theme-btn + .power-btn { margin-left: -2px; }
 .hy-date-edit label { font: 600 14px var(--f-body); color: var(--ink-2); }
 .hy-date-edit input { min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--ink); font: 500 17px var(--f-body); }
 .hy-date-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Position of a custode / side window: four choices on two even rows (2026-12-11). */
+.seg.nd-seg.nd-seg-2 { display: grid; width: 100%; grid-template-columns: 1fr 1fr; border-radius: 14px; }
+.seg.nd-seg-2 label { display: flex; }
+.seg.nd-seg-2 span { flex: 1; text-align: center; }
+#sideRow { display: flex; flex-direction: column; gap: 10px; }
+#sideRow[hidden] { display: none; }
 </style>

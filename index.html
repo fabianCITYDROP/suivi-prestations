@@ -2665,6 +2665,12 @@ body.presta-mode .theme-btn + .power-btn { margin-left: -2px; }
 .hy-date-edit label { font: 600 14px var(--f-body); color: var(--ink-2); }
 .hy-date-edit input { min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--ink); font: 500 17px var(--f-body); }
 .hy-date-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Position of a custode / side window: four choices on two even rows (2026-12-11). */
+.seg.nd-seg.nd-seg-2 { display: grid; width: 100%; grid-template-columns: 1fr 1fr; border-radius: 14px; }
+.seg.nd-seg-2 label { display: flex; }
+.seg.nd-seg-2 span { flex: 1; text-align: center; }
+#sideRow { display: flex; flex-direction: column; gap: 10px; }
+#sideRow[hidden] { display: none; }
 /* ===== Connexion et navigation façon iPhone (2026-11-21). Fichier à part (ajouté à la fin de style.css par build.js) :
    écran de connexion (#login, .login-*), menu « Plus » (.nav-menu, .more-*), onglets sur ordinateur, passage d'une page à l'autre.
    Bleu City-Drop pour les actions ; vert / orange / rouge seulement pour les statuts ; ni bande de couleur, ni dégradé multicolore. ===== */
@@ -3126,6 +3132,8 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
               <div class="nd-svc" id="ndSvc" role="group" aria-labelledby="svcLabel"></div>
               <div class="nd-src" aria-hidden="true"><div class="seg" id="svcSeg"></div></div>
               <p class="nd-warn" id="svcNone" hidden>Aucun prestataire ne fait ce type de prestation : coche-le dans Réglages › Prestataires.</p>
+              <div class="nd-sub" id="glassRow" hidden><span class="nd-sub-lbl" id="glassLabel">Vitre</span><div class="seg nd-seg" id="glassSeg" role="radiogroup" aria-labelledby="glassLabel"></div>
+                <div id="sideRow" hidden><span class="nd-sub-lbl" id="sideLabel">Position</span><div class="seg nd-seg nd-seg-2" id="sideSeg" role="radiogroup" aria-labelledby="sideLabel"></div></div></div>
               <div class="nd-sub" id="washRow" hidden><span class="nd-sub-lbl" id="washLabel">Formule</span><div class="seg nd-seg" id="washSeg" role="radiogroup" aria-labelledby="washLabel"></div></div>
               <div class="nd-sub task-row" id="taskRow" hidden>
                 <label class="nd-sub-lbl" for="f-tache">Que faut-il faire ? *</label>
@@ -3554,7 +3562,8 @@ window.SUIVI_FIREBASE_CONFIG = {
 })(typeof self !== "undefined" ? self : this, function () {
   const SERVICES = [
     // Windshields only go to the providers ticked "Pare-brise" in Réglages (ALLO pare-brise 78 by default).
-    { id: "pare-brise", label: "Pare-brise", title: "remplacement pare-brise", onRequest: "pareBrise" },
+    // Since 2026-12-11 the same service also covers custodes and side windows (see GLASS_KINDS); the id stays "pare-brise".
+    { id: "pare-brise", label: "Vitrage", title: "remplacement vitrage", onRequest: "pareBrise" },
     // Washes only go to the providers ticked "Lavage" in Réglages (every washer by default, never a tailgate-only provider).
     { id: "lavage", label: "Lavage", title: "lavage véhicule", onRequest: "lavage" },
     // Any other job on a vehicle (check, bulb, oil, AdBlue…), only for the providers who do them.
@@ -3702,10 +3711,37 @@ window.SUIVI_FIREBASE_CONFIG = {
   const ASKED_WASH_KINDS = WASH_KINDS.filter((k) => !k.notAsked);
   const washKindOf = (d) => WASH_KINDS.find((k) => k.id === d.formule) || WASH_KINDS[0];
   const isWash = (d) => d.service === "lavage";
-  const jobLabel = (d) => (isWash(d) ? washKindOf(d).label : serviceOf(d.service).label);
-  const jobTitle = (d) => (isWash(d) ? washKindOf(d).label.toLowerCase() : serviceOf(d.service).title);
+  // Glass work (Fabian, 2026-12-11: Allo also changes custodes and side windows). Stored as `vitre` (+ `cote` for a custode
+  // or a window). No `vitre` = windshield, as before. A request read from a mail has only its task text: the glass and
+  // side are read from it (« Remplacement custode avant droite », « vitre AVG »…). Each glass has its own price line.
+  const GLASS_KINDS = [{ id: "pare-brise", label: "Pare-brise" }, { id: "custode", label: "Custode", sided: true }, { id: "vitre", label: "Vitre latérale", sided: true }];
+  const GLASS_SIDES = [{ id: "avant-gauche", label: "Avant gauche" }, { id: "avant-droite", label: "Avant droite" },
+    { id: "arriere-gauche", label: "Arrière gauche" }, { id: "arriere-droite", label: "Arrière droite" }];
+  const isGlass = (d) => (d.service || "pare-brise") === "pare-brise";
+  const plainText = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  function glassInText(text) {
+    const t = plainText(text).replace(/l[e]ve.?vitres?/g, "");
+    if (/custode/.test(t)) return "custode";
+    if (/pare.?brise/.test(t)) return "pare-brise";
+    if (/\bvitre|\bglace\b|vitrage/.test(t)) return "vitre";
+    return "";
+  }
+  function sideInText(text) {
+    const t = plainText(text);
+    const short = t.match(/\b(av|ar)\.?\s?(d|g)\b/);
+    const front = short ? short[1] === "av" : /\bavant\b|\bav\b/.test(t) ? true : /\barriere\b|\barr?\b/.test(t) ? false : null;
+    const right = short ? short[2] === "d" : /\bdroit/.test(t) ? true : /\bgauche\b/.test(t) ? false : null;
+    if (front == null || right == null) return "";
+    return `${front ? "avant" : "arriere"}-${right ? "droite" : "gauche"}`;
+  }
+  const glassKindOf = (d) => GLASS_KINDS.find((k) => k.id === (d.vitre || glassInText(d.tache))) || GLASS_KINDS[0];
+  const glassSideOf = (d) => (glassKindOf(d).sided ? GLASS_SIDES.find((s) => s.id === (d.cote || sideInText(d.tache))) || null : null);
+  const glassLabel = (d) => [glassKindOf(d).label, glassSideOf(d)?.label.toLowerCase()].filter(Boolean).join(" ");
+  const jobLabel = (d) => (isWash(d) ? washKindOf(d).label : isGlass(d) ? glassLabel(d) : serviceOf(d.service).label);
+  const jobTitle = (d) => (isWash(d) ? washKindOf(d).label.toLowerCase() : isGlass(d) ? `remplacement ${glassLabel(d).toLowerCase()}` : serviceOf(d.service).title);
   const statusOf = (id) => STATUSES.find((s) => s.id === id) || STATUSES[0];
-  const isWindshield = (d) => (d.service || "pare-brise") === "pare-brise";
+  // Windshield only: the model's windshield photos go with it (not with a custode or a side window).
+  const isWindshield = (d) => isGlass(d) && glassKindOf(d).id === "pare-brise";
   const isActive = (d) => d.statut !== "annulee";
   const isOpen = (d) => !CLOSED_STATUSES.includes(d.statut);
   const siteOf = (d) => d.site || NO_SITE;
@@ -3743,6 +3779,7 @@ window.SUIVI_FIREBASE_CONFIG = {
     if (!d.site && !d.adresse) missing.push("le site");
     if (!d.prestataire) missing.push("le prestataire");
     if (isIntervention(d) && !d.tache) missing.push("ce qu'il faut faire");
+    if (isGlass(d) && glassKindOf(d).sided && !glassSideOf(d)) missing.push("la position de la vitre");
     return missing;
   }
   const SENT_OR_LATER = ["envoyee", "confirmee", "realisee"];
@@ -3800,6 +3837,7 @@ window.SUIVI_FIREBASE_CONFIG = {
       && !["annulee", "realisee"].includes(d.statut)
       && plateKey(d.plaque) === key
       && (d.service || "pare-brise") === (candidate.service || "pare-brise")
+      && (!isGlass(candidate) || glassLabel(d) === glassLabel(candidate))
       && (!isIntervention(candidate) || (d.tache || "").trim().toLowerCase() === (candidate.tache || "").trim().toLowerCase())
       && d.date <= lastDay(candidate) && candidate.date <= lastDay(d)) || null;
   }
@@ -4199,6 +4237,7 @@ window.SUIVI_FIREBASE_CONFIG = {
   const priceMatches = (line, d) => {
     if ((line.service || "pare-brise") !== (d.service || "pare-brise")) return false;
     if (isWash(line) && washKindOf(line).id !== washKindOf(d).id) return false;
+    if (isGlass(line) && glassKindOf(line).id !== glassKindOf(d).id) return false;
     const cubage = d.cubage == null || d.cubage === "" ? null : +d.cubage;
     if (line.cubageMin == null && line.cubageMax == null) return true;
     if (cubage == null) return false;
@@ -4233,6 +4272,7 @@ window.SUIVI_FIREBASE_CONFIG = {
     { words: ["asg"], lines: [WASH("complet", 42), WASH("interieur", 25)] },
   ];
   const sameKind = (a, b) => (a.service || "pare-brise") === (b.service || "pare-brise") && washKindOf(a).id === washKindOf(b).id
+    && glassKindOf(a).id === glassKindOf(b).id
     && (a.cubageMin ?? null) === (b.cubageMin ?? null) && (a.cubageMax ?? null) === (b.cubageMax ?? null);
   // [{name, add: [lines]}] for each provider of the app that is missing some of the agreed prices.
   function missingKnownPrices(providerNames, pricesOf) {
@@ -4251,7 +4291,8 @@ window.SUIVI_FIREBASE_CONFIG = {
   function providerFields(fields, previous, pricesOf) {
     const prestataireId = providerId(fields.prestataire);
     const same = previous && previous.prestataireId === prestataireId && (previous.service || "pare-brise") === (fields.service || "pare-brise")
-      && String(previous.cubage ?? "") === String(fields.cubage ?? "") && washKindOf(previous).id === washKindOf(fields).id;
+      && String(previous.cubage ?? "") === String(fields.cubage ?? "") && washKindOf(previous).id === washKindOf(fields).id
+      && glassKindOf(previous).id === glassKindOf(fields).id;
     const prixHT = same && previous.prixHT != null ? previous.prixHT : priceFor(pricesOf(prestataireId), fields);
     return { prestataireId, prixHT };
   }
@@ -4860,7 +4901,7 @@ window.SUIVI_FIREBASE_CONFIG = {
     lastDay, isMultiDay, isAvailableOn, availabilityLabel,
     plateKey, normalizePlate, platesInText, replyPlates, PLATE_SEARCH_MIN, plateLookup, isFullPlate,
     fleetLabel, fleetIndex, modelKey, uniqueModels, baseModel, fleetBases, fleetVariants, normalizeSites, siteAddress, parseSiteList, mergeSites,
-    serviceOf, WASH_KINDS, ASKED_WASH_KINDS, washKindOf, DONE_PARTS, donePartOf, canBeHalfDone, donePrice, billedPrice, billedLabel, halfPricePatch, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
+    serviceOf, GLASS_KINDS, GLASS_SIDES, isGlass, glassKindOf, glassSideOf, glassLabel, glassInText, sideInText, WASH_KINDS, ASKED_WASH_KINDS, washKindOf, DONE_PARTS, donePartOf, canBeHalfDone, donePrice, billedPrice, billedLabel, halfPricePatch, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
     groupBy, groupBySite, vehiclesOnDay, missingFields, statusTimestamps,
     requestMessage, duplicatePlates, dayListMessage, verificationMessage, whatsappLink, WHATSAPP_TARGETS, photoSheetLayout, squareSheetOptions,
     monthlyReport, invoiceLines, monthlySummaryMessage, EXPORT_HEADER, exportRow, toTsv, toCsv,
@@ -7611,6 +7652,10 @@ function page(texte) {
     input.focus(); input.setSelectionRange(input.value.length, input.value.length);
   });
   $("#svcSeg").innerHTML = D.SERVICES.map((s, i) => `<label><input type="radio" name="svc" id="svc-${s.id}" value="${s.id}" ${i === 0 ? "checked" : ""}><span>${s.label}</span></label>`).join("");
+  $("#glassSeg").innerHTML = D.GLASS_KINDS.map((k, i) => `<label><input type="radio" name="glass" id="glass-${k.id}" value="${k.id}" ${i === 0 ? "checked" : ""}><span>${k.label.replace(" latérale", "")}</span></label>`).join("");
+  $("#sideSeg").innerHTML = D.GLASS_SIDES.map((k) => `<label><input type="radio" name="side" id="side-${k.id}" value="${k.id}"><span>${k.label}</span></label>`).join("");
+  $("#glassSeg").addEventListener("change", () => { syncGlassRow(); renderFormSide(); });
+  $("#sideSeg").addEventListener("change", () => renderFormSide());
   $("#washSeg").innerHTML = D.ASKED_WASH_KINDS.map((k, i) => `<label><input type="radio" name="wash" id="wash-${k.id}" value="${k.id}" ${i === 0 ? "checked" : ""}><span>${k.label.replace("Lavage ", "")}</span></label>`).join("");
 
   // ================= team sheet: a card over the screen (bottom on phone, right-hand panel on computer) =================
@@ -8010,6 +8055,8 @@ function page(texte) {
     else if (!allowed.includes(chosenService())) $("#svc-" + allowed[0]).checked = true;
     $("#taskRow").hidden = chosenService() !== "intervention";
     $("#washRow").hidden = chosenService() !== "lavage";
+    $("#glassRow").hidden = chosenService() !== "pare-brise";
+    syncGlassRow();
     renderChoiceTiles();
   }
 
@@ -8110,7 +8157,7 @@ function page(texte) {
     const before = demandeById(state.editingId);
     document.querySelectorAll("#ndProv [data-nd-prov]").forEach((b) => {
       const name = b.dataset.ndProv;
-      const prices = pricesOf(D.providerId(name)).filter((l) => (l.service || "pare-brise") === d.service);
+      const prices = pricesOf(D.providerId(name)).filter((l) => (l.service || "pare-brise") === d.service && (!D.isGlass(d) || D.glassKindOf(l).id === D.glassKindOf(d).id));
       const price = before && before.prestataire === name ? D.providerFields({ ...d, prestataire: name }, before, pricesOf).prixHT : D.priceFor(prices, { ...d, prestataire: name });
       b.querySelector(".nd-pv-price").textContent = price != null ? D.euros(price) + " HT" : prices.length ? "Prix selon le cubage" : d.service === "hayon" ? "Forfait mensuel" : "Pas de tarif";
     });
@@ -8144,6 +8191,15 @@ function page(texte) {
     renderFormSide();
   });
   const chosenWashKind = () => document.querySelector('input[name="wash"]:checked')?.value || "complet";
+  const chosenGlass = () => document.querySelector('input[name="glass"]:checked')?.value || "pare-brise";
+  const chosenSide = () => document.querySelector('input[name="side"]:checked')?.value || "";
+  // Custode / vitre: the position is asked too (avant droite…); a windshield has none.
+  function syncGlassRow() { $("#sideRow").hidden = !D.GLASS_KINDS.find((k) => k.id === chosenGlass())?.sided; }
+  function glassFields() {
+    const kind = D.GLASS_KINDS.find((k) => k.id === chosenGlass());
+    if (!kind || kind.id === "pare-brise") return {};
+    return { vitre: kind.id, ...(chosenSide() ? { cote: chosenSide() } : {}) };
+  }
   function selectedFleetModel() {
     const index = field("modele").value;
     return index === "" ? { modele: "", cubage: null } : state.fleet[+index];
@@ -8165,6 +8221,7 @@ function page(texte) {
       notes: field("notes").value.trim(),
       tache: chosenService() === "intervention" ? field("tache").value.trim() : "",
       ...(chosenService() === "lavage" ? { formule: chosenWashKind() } : {}),
+      ...(chosenService() === "pare-brise" ? glassFields() : {}),
     };
   }
   // ----- model picker: brand + model first, then cubage (year shown only when the cubage is ambiguous) -----
@@ -8259,6 +8316,9 @@ function page(texte) {
   function fillForm(d) {
     (document.getElementById("svc-" + d.service) || document.getElementById("svc-pare-brise")).checked = true;
     $("#wash-" + D.washKindOf(d).id).checked = true;
+    $("#glass-" + D.glassKindOf(d).id).checked = true;
+    document.querySelectorAll('input[name="side"]').forEach((r) => (r.checked = r.value === D.glassSideOf(d)?.id));
+    syncGlassRow();
     ["plaque", "adresse", "debut", "fin", "notes", "tache"].forEach((k) => (field(k).value = d[k] || ""));
     field("plaque").dataset.filledKey = D.plateKey(d.plaque);
     setAvailability(d.date, d.dateFin);
@@ -9238,7 +9298,7 @@ function page(texte) {
   const rgIco = (key, size = "") => `<span class="rg-ico ${size}" aria-hidden="true">${rgArt(key)}</span>`;
   const RG_FLAGS = [
     { flag: "lavage", label: "Lavage", sub: "Complet ou intérieur", art: "Véhicule sale", service: "lavage" },
-    { flag: "pareBrise", label: "Pare-brise", sub: "Seulement ceux qui changent les pare-brise", art: "Pare-brise", service: "pare-brise" },
+    { flag: "pareBrise", label: "Vitrage", sub: "Pare-brise, custodes et vitres", art: "Pare-brise", service: "pare-brise" },
     { flag: "interventions", label: "Interventions", sub: "Vérification, ampoule, AdBlue…", art: "svc-intervention", service: "intervention" },
     { flag: "hayon", label: "Contrôle hayon", sub: "Celui qui contrôle les hayons", art: "svc-hayon", service: "hayon" },
   ];
@@ -9550,8 +9610,9 @@ function page(texte) {
   // ----- prices (HT), per provider: the provider is the one whose sheet is open -----
   const pricesProvider = () => (rg.open?.startsWith("prov:") ? rg.open.slice(5) : defaultProvider());
   // One choice per price kind: windshield, complete wash, inside wash, intervention.
-  const priceKinds = () => D.SERVICES.flatMap((x) => (x.id === "lavage" ? D.WASH_KINDS.map((k) => ({ service: x.id, formule: k.id })) : [{ service: x.id }]))
-    .map((line) => [[line.service, line.formule].filter(Boolean).join(":"), line]);
+  const priceKinds = () => D.SERVICES.flatMap((x) => (x.id === "lavage" ? D.WASH_KINDS.map((k) => ({ service: x.id, formule: k.id }))
+    : x.id === "pare-brise" ? D.GLASS_KINDS.map((k) => (k.id === "pare-brise" ? { service: x.id } : { service: x.id, vitre: k.id })) : [{ service: x.id }]))
+    .map((line) => [[line.service, line.formule, line.vitre].filter(Boolean).join(":"), line]);
   async function savePrices(providerName, tarifs, message, undo) {
     if (!requireStore()) return;
     try { await state.store.saveProvider(D.providerId(providerName), { nom: providerName, tarifs }); undo ? undoable(message, undo) : toast(message); }
@@ -9742,7 +9803,7 @@ function page(texte) {
     if (box) {
       if (!requireStore()) return;
       const nom = box.dataset.prov, flag = box.dataset.provFlag;
-      const what = { hayon: "des contrôles hayon", pareBrise: "des pare-brise", lavage: "des lavages" }[flag] || "des interventions";
+      const what = { hayon: "des contrôles hayon", pareBrise: "du vitrage", lavage: "des lavages" }[flag] || "des interventions";
       try { await state.store.saveProvider(D.providerId(nom), { nom, [flag]: box.checked }); toast(box.checked ? `${nom} peut recevoir ${what}` : `${nom} ne reçoit plus ${what.replace(/^des /, "de ")}`); }
       catch (err) { box.checked = !box.checked; reportWriteError(err); }
       return;
