@@ -38,11 +38,13 @@ function texteDuMail(html) {
 
 const dateIso = (jjmmaaaa) => { const [j, m, a] = jjmmaaaa.split('/'); return a + '-' + m.padStart(2, '0') + '-' + j.padStart(2, '0'); };
 
-// Les lignes « - Lavage extérieur » disent le service : contrôle hayon, que du lavage, du pare-brise, sinon une intervention.
+// Les lignes « - Lavage extérieur » disent le service : contrôle hayon, que du lavage, du vitrage, sinon une intervention.
 function serviceDe(taches, garage) {
   if (taches.some((t) => /hayon|haillon/i.test(t)) || /dhol+iand/i.test(String(garage || ''))) return 'hayon';
   if (taches.length && taches.every((t) => /lavage|nettoyage/i.test(t))) return 'lavage';
-  if (taches.some((t) => /pare.?brise/i.test(t))) return 'pare-brise';
+  // Vitrage (2026-12-11) : pare-brise, custode ou vitre latérale (jamais un « lève-vitre », qui reste une intervention).
+  // L'appli relit la vitre et sa position dans la tâche (« Remplacement custode avant droite »).
+  if (taches.some((t) => /pare.?brise|custode|vitrage|\bvitres?\b|\bglaces?\b/i.test(String(t).replace(/l[eè]ve.?vitres?/gi, '')))) return 'pare-brise';
   return 'intervention';
 }
 

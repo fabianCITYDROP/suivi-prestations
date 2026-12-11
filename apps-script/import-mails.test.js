@@ -18,6 +18,10 @@ test("un mail de lavage devient une demande complète", () => {
 
 test("le service se déduit des lignes d'intervention", () => {
   assert.equal(M.serviceDe(["Remplacement pare-brise"]), "pare-brise");
+  assert.equal(M.serviceDe(["Remplacement custode avant droite"]), "pare-brise", "custode = vitrage");
+  assert.equal(M.serviceDe(["Remplacement vitre arrière gauche"]), "pare-brise", "vitre = vitrage");
+  assert.equal(M.serviceDe(["Réparer lève-vitre conducteur"]), "intervention", "un lève-vitre n'est pas du vitrage");
+  assert.equal(M.serviceDe(["Nettoyage vitres"]), "lavage");
   assert.equal(M.serviceDe(["Lavage extérieur", "AdBlue"]), "intervention");
   assert.equal(M.serviceDe([]), "intervention");
   assert.equal(M.serviceDe(["Contrôle hayon"]), "hayon");
