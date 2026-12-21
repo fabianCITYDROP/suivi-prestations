@@ -1,4 +1,4 @@
-// Retours › Déjà traités : coche verte, flèches « autre date », triangle des remontées, rangement par type (21/12/2026). Captures des 3 exemples.
+// Retours › Déjà traités : coche verte, flèches « autre date », triangle des remontées, rangement par type (21/12/2026). Captures.
 // npx firebase emulators:exec --only firestore,auth --project suivi-prestations "node tests-regles/retours-deja-traites.captures.js <dossier>"
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -83,7 +83,6 @@ async function seed() {
     await p.route('https://www.gstatic.com/firebasejs/**', (r) => r.fulfill({ contentType: 'text/javascript',
       body: fs.readFileSync(path.join(__dirname, 'node_modules/firebase', r.request().url().split('/').pop())) }));
     await p.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }));
-    await p.addInitScript((l) => { try { localStorage.setItem('retLayout', l); } catch {} }, layout);
     await p.addInitScript(() => {
       let fb; Object.defineProperty(window, 'firebase', { configurable: true, get: () => fb, set: (v) => {
         fb = v; const init = v.initializeApp.bind(v);
@@ -98,14 +97,11 @@ async function seed() {
   }
   const shots = [['ordi', { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }],
     ['tel', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }]];
-  const layouts = [['A-par-jour-puis-type', 'jour'], ['B-par-type-puis-jour', 'type'], ['C-filtre-par-type', 'filtre']];
+  const layouts = [['deja-traites', 'jour']];
   for (const [lname, layout] of layouts) for (const scheme of ['light', 'dark']) for (const [name, opts] of shots) {
-    if (scheme === 'dark' && name === 'ordi' && layout !== 'jour') continue;
     const { p, ctx } = await open({ ...opts, colorScheme: scheme, layout });
     await p.click('[data-ret-tab="done"]'); await p.waitForTimeout(600);
     await p.screenshot({ path: `${OUT}/${lname}-${name}-${scheme === 'light' ? 'clair' : 'sombre'}.png`, fullPage: name === 'tel' });
-    if (layout === 'filtre' && scheme === 'light') { await p.click('[data-ret-type="lavage"]'); await p.waitForTimeout(400);
-      await p.screenshot({ path: `${OUT}/${lname}-${name}-clair-lavage.png`, fullPage: name === 'tel' }); }
     await ctx.close();
   }
   await b.close(); srv.close();

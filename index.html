@@ -2851,7 +2851,6 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 .ret-ico.lg .ret-art, .pho-ico.lg .pho-art { width: 34px; height: 34px; }
 .ret-ico.xl, .pho-ico.xl { width: 56px; height: 56px; border-radius: 15px; }
 .ret-ico.xl .ret-art, .pho-ico.xl .pho-art { width: 42px; height: 42px; }
-.ret-thumb { width: 48px; height: 48px; border-radius: 10px; }
 
 /* Cartes des prestataires : moins de marge, coins moins ronds, plaque plus fine. */
 .job { padding: 12px; gap: 10px; border-radius: 16px; }
@@ -2973,7 +2972,6 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 .ret-note { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ret-meta { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ret-time { font-size: 12.5px; color: var(--ink); font-weight: 600; }
-.ret-thumb { width: 38px; height: 38px; border-radius: 8px; }
 .ret-acts { gap: 6px; padding: 0 12px 10px 54px; }
 .ret-btn { min-height: 30px; padding: 0 12px; font-size: 13px; }
 .ret-btn .icon { width: 14px; height: 14px; }
@@ -3014,17 +3012,6 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 .ret-dh { display: flex; align-items: baseline; gap: 6px; margin: 12px 6px 6px; font: 600 13px var(--f-body); color: var(--ink); }
 .ret-dh em { font-style: normal; color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
 .ret-gh + .ret-dh { margin-top: 2px; }
-.ret-type { margin-top: 20px; }
-.ret-th { display: flex; align-items: baseline; gap: 8px; margin: 0 6px 2px; font: 700 17px var(--f-body); letter-spacing: -.01em; color: var(--ink); }
-.ret-th em { font-style: normal; font-weight: 500; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.ret-type .ret-dh { color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-top: 10px; }
-.ret-types { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -4px 0 4px; padding: 2px 0; }
-.ret-types::-webkit-scrollbar { display: none; }
-.ret-types button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px;
-  background: color-mix(in srgb, var(--surface-2) 85%, var(--ink) 6%); color: var(--ink); font: 600 13px var(--f-body); transition: background-color .2s ease; }
-.ret-types button span { color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
-.ret-types button[aria-selected="true"] { background: var(--ink); color: var(--surface); }
-.ret-types button[aria-selected="true"] span { color: color-mix(in srgb, var(--surface) 70%, transparent); }
 .ret-what-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ret-mark.uno .icon { width: 12px; height: 12px; stroke-width: 2.4; }
 @media (max-width: 699px) { .ret-card.side .ret-what-t { white-space: normal; } }
@@ -10427,23 +10414,11 @@ function page(texte) {
   // Type de prestation pour ranger « Déjà traités » (vitrage, lavage, intervention, hayon ; les remontées à part).
   const RET_TYPES = [["lavage", "Lavage"], ["pare-brise", "Vitrage"], ["intervention", "Intervention"], ["hayon", "Hayon"], ["remontee", "Remontées"]];
   const retTypeOf = (it) => (it.kind !== "d" ? "remontee" : it.d.service || "pare-brise");
-  // Mise en page de « Déjà traités » : exemples à choisir (jour = par jour puis type, type = par type puis jour, filtre = onglets).
-  ret.layout = (() => { try { return localStorage.getItem("retLayout") || "jour"; } catch { return "jour"; } })();
-  ret.type = "tout";
+  // « Déjà traités » : par jour, puis par type dans chaque jour (choix de Fabian, 21/12/2026).
   const byDay = (items) => { const days = []; items.forEach((it) => { const lbl = retDayLabel(it.at); (days.at(-1)?.lbl === lbl ? days.at(-1).items : (days.push({ lbl, items: [] }), days.at(-1).items)).push(it); }); return days; };
   const byType = (items) => RET_TYPES.map(([id, label]) => ({ id, label, items: items.filter((it) => retTypeOf(it) === id) })).filter((t) => t.items.length);
   const retCards = (items) => `<div class="ret-cards">${items.map(retCard).join("")}</div>`;
   function doneHtml(items) {
-    if (ret.layout === "type") return byType(items).map((t) => `<section class="ret-group ret-type"><h2 class="ret-th"><span>${t.label}</span><em>${t.items.length}</em></h2>
-        ${byDay(t.items).map((day) => `<h3 class="ret-dh">${esc(day.lbl)}</h3>${retCards(day.items)}`).join("")}</section>`).join("");
-    if (ret.layout === "filtre") {
-      const types = byType(items);
-      if (ret.type !== "tout" && !types.some((t) => t.id === ret.type)) ret.type = "tout";
-      const chips = `<div class="ret-types" role="tablist">${[["tout", "Tout", items.length], ...types.map((t) => [t.id, t.label, t.items.length])].map(([id, label, n]) =>
-        `<button type="button" role="tab" data-ret-type="${id}" aria-selected="${ret.type === id}">${label}<span>${n}</span></button>`).join("")}</div>`;
-      const shown = ret.type === "tout" ? items : items.filter((it) => retTypeOf(it) === ret.type);
-      return chips + byDay(shown).map((day) => `<section class="ret-group"><h2 class="ret-gh"><span>${esc(day.lbl)}</span></h2>${retCards(day.items)}</section>`).join("");
-    }
     return byDay(items).map((day) => `<section class="ret-group"><h2 class="ret-gh"><span>${esc(day.lbl)}</span></h2>
         ${byType(day.items).map((t) => `<h3 class="ret-dh">${t.label}<em>${t.items.length}</em></h3>${retCards(t.items)}`).join("")}</section>`).join("");
   }
@@ -10566,8 +10541,6 @@ function page(texte) {
   }
   document.querySelectorAll("[data-ret-tab]").forEach((b) => b.addEventListener("click", () => { ret.tab = b.dataset.retTab; renderRetours(); }));
   const retClick = (e) => {
-    const typ = e.target.closest("[data-ret-type]");
-    if (typ) { ret.type = typ.dataset.retType; return renderRetours(); }
     const act = e.target.closest("[data-ret-act]");
     if (act) return retAct(act.dataset.retAct, act.dataset.key);
     const open = e.target.closest("[data-ret-open]");

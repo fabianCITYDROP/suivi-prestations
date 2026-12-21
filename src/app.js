@@ -3497,23 +3497,11 @@
   // Type de prestation pour ranger « Déjà traités » (vitrage, lavage, intervention, hayon ; les remontées à part).
   const RET_TYPES = [["lavage", "Lavage"], ["pare-brise", "Vitrage"], ["intervention", "Intervention"], ["hayon", "Hayon"], ["remontee", "Remontées"]];
   const retTypeOf = (it) => (it.kind !== "d" ? "remontee" : it.d.service || "pare-brise");
-  // Mise en page de « Déjà traités » : exemples à choisir (jour = par jour puis type, type = par type puis jour, filtre = onglets).
-  ret.layout = (() => { try { return localStorage.getItem("retLayout") || "jour"; } catch { return "jour"; } })();
-  ret.type = "tout";
+  // « Déjà traités » : par jour, puis par type dans chaque jour (choix de Fabian, 21/12/2026).
   const byDay = (items) => { const days = []; items.forEach((it) => { const lbl = retDayLabel(it.at); (days.at(-1)?.lbl === lbl ? days.at(-1).items : (days.push({ lbl, items: [] }), days.at(-1).items)).push(it); }); return days; };
   const byType = (items) => RET_TYPES.map(([id, label]) => ({ id, label, items: items.filter((it) => retTypeOf(it) === id) })).filter((t) => t.items.length);
   const retCards = (items) => `<div class="ret-cards">${items.map(retCard).join("")}</div>`;
   function doneHtml(items) {
-    if (ret.layout === "type") return byType(items).map((t) => `<section class="ret-group ret-type"><h2 class="ret-th"><span>${t.label}</span><em>${t.items.length}</em></h2>
-        ${byDay(t.items).map((day) => `<h3 class="ret-dh">${esc(day.lbl)}</h3>${retCards(day.items)}`).join("")}</section>`).join("");
-    if (ret.layout === "filtre") {
-      const types = byType(items);
-      if (ret.type !== "tout" && !types.some((t) => t.id === ret.type)) ret.type = "tout";
-      const chips = `<div class="ret-types" role="tablist">${[["tout", "Tout", items.length], ...types.map((t) => [t.id, t.label, t.items.length])].map(([id, label, n]) =>
-        `<button type="button" role="tab" data-ret-type="${id}" aria-selected="${ret.type === id}">${label}<span>${n}</span></button>`).join("")}</div>`;
-      const shown = ret.type === "tout" ? items : items.filter((it) => retTypeOf(it) === ret.type);
-      return chips + byDay(shown).map((day) => `<section class="ret-group"><h2 class="ret-gh"><span>${esc(day.lbl)}</span></h2>${retCards(day.items)}</section>`).join("");
-    }
     return byDay(items).map((day) => `<section class="ret-group"><h2 class="ret-gh"><span>${esc(day.lbl)}</span></h2>
         ${byType(day.items).map((t) => `<h3 class="ret-dh">${t.label}<em>${t.items.length}</em></h3>${retCards(t.items)}`).join("")}</section>`).join("");
   }
@@ -3636,8 +3624,6 @@
   }
   document.querySelectorAll("[data-ret-tab]").forEach((b) => b.addEventListener("click", () => { ret.tab = b.dataset.retTab; renderRetours(); }));
   const retClick = (e) => {
-    const typ = e.target.closest("[data-ret-type]");
-    if (typ) { ret.type = typ.dataset.retType; return renderRetours(); }
     const act = e.target.closest("[data-ret-act]");
     if (act) return retAct(act.dataset.retAct, act.dataset.key);
     const open = e.target.closest("[data-ret-open]");
