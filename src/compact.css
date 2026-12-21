@@ -180,3 +180,32 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 /* « Ce qui a été fait » on a complete wash: Tout / Extérieur seul / Intérieur seul. */
 .part-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .part-chips .day-chip { text-transform: none; font-size: 14px; }
+
+/* « Déjà traités » (Fabian, 21/12) : un petit repère devant le texte — coche verte (passage fait), flèches vertes (fait après
+   une autre date), triangle orange (remontée : véhicule sale…), triangle rouge (problème). Rangement par type de prestation. */
+.ret-what { display: inline-flex; align-items: center; gap: 5px; }
+.ret-mark { flex: none; display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; }
+.ret-mark .icon { width: 11px; height: 11px; stroke-width: 3; }
+.ret-mark.ok, .ret-mark.uno { background: var(--st-done); color: #fff; }
+.ret-mark.uno .icon { width: 11px; height: 11px; stroke-width: 2.6; }
+.ret-mark.warn, .ret-mark.warn-red { width: 16px; height: 16px; border-radius: 0; background: none; color: var(--st-todo); }
+.ret-mark.warn-red { color: var(--danger); }
+.ret-mark.warn .icon, .ret-mark.warn-red .icon { width: 16px; height: 16px; stroke-width: 2.2; }
+.ret-dh { display: flex; align-items: baseline; gap: 6px; margin: 12px 6px 6px; font: 600 13px var(--f-body); color: var(--ink); }
+.ret-dh em { font-style: normal; color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ret-gh + .ret-dh { margin-top: 2px; }
+.ret-type { margin-top: 20px; }
+.ret-th { display: flex; align-items: baseline; gap: 8px; margin: 0 6px 2px; font: 700 17px var(--f-body); letter-spacing: -.01em; color: var(--ink); }
+.ret-th em { font-style: normal; font-weight: 500; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ret-type .ret-dh { color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-top: 10px; }
+.ret-types { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -4px 0 4px; padding: 2px 0; }
+.ret-types::-webkit-scrollbar { display: none; }
+.ret-types button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-2) 85%, var(--ink) 6%); color: var(--ink); font: 600 13px var(--f-body); transition: background-color .2s ease; }
+.ret-types button span { color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ret-types button[aria-selected="true"] { background: var(--ink); color: var(--surface); }
+.ret-types button[aria-selected="true"] span { color: color-mix(in srgb, var(--surface) 70%, transparent); }
+.ret-what-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ret-mark.uno .icon { width: 12px; height: 12px; stroke-width: 2.4; }
+@media (max-width: 699px) { .ret-card.side .ret-what-t { white-space: normal; } }
+.ret-moved { display: block; font-size: 12.5px; font-weight: 600; color: var(--st-done); white-space: nowrap; }

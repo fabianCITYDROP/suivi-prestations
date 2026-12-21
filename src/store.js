@@ -415,6 +415,8 @@
       const fields = { date: demande.retour.date, dateFin: demande.retour.date, debut: demande.retour.debut || demande.debut || "", statut: "confirmee" };
       return writeWithHistory(demandeRef(demande.id), "update", {
         ...fields, ...D.statusTimestamps(demande, "confirmee", now),
+        // reportDe : la date d'avant, pour montrer plus tard « fait après une autre date » (flèches) dans Retours.
+        ...(demande.date && demande.date !== fields.date ? { reportDe: demande.date } : {}),
         retour: { ...demande.retour, vu: true }, updatedAt: now,
       }, historyEntry(demande, "modification", D.changesBetween(demande, fields)));
     }
