@@ -83,6 +83,7 @@ async function seed() {
     await p.route('https://www.gstatic.com/firebasejs/**', (r) => r.fulfill({ contentType: 'text/javascript',
       body: fs.readFileSync(path.join(__dirname, 'node_modules/firebase', r.request().url().split('/').pop())) }));
     await p.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }));
+    await p.addInitScript((l) => { try { localStorage.setItem('retLayout', l); } catch {} }, layout);
     await p.addInitScript(() => {
       let fb; Object.defineProperty(window, 'firebase', { configurable: true, get: () => fb, set: (v) => {
         fb = v; const init = v.initializeApp.bind(v);
@@ -97,11 +98,14 @@ async function seed() {
   }
   const shots = [['ordi', { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }],
     ['tel', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }]];
-  const layouts = [['deja-traites', 'jour']];
+  const layouts = [['D-colonnes', 'colonnes'], ['E-blocs', 'blocs']];
   for (const [lname, layout] of layouts) for (const scheme of ['light', 'dark']) for (const [name, opts] of shots) {
+    if (scheme === 'dark' && name === 'ordi' && layout === 'blocs') continue;
     const { p, ctx } = await open({ ...opts, colorScheme: scheme, layout });
     await p.click('[data-ret-tab="done"]'); await p.waitForTimeout(600);
     await p.screenshot({ path: `${OUT}/${lname}-${name}-${scheme === 'light' ? 'clair' : 'sombre'}.png`, fullPage: name === 'tel' });
+    if (layout === 'colonnes' && name === 'tel' && scheme === 'light') { await p.click('[data-ret-type="pare-brise"]'); await p.waitForTimeout(400);
+      await p.screenshot({ path: `${OUT}/${lname}-${name}-clair-vitrage.png`, fullPage: true }); }
     await ctx.close();
   }
   await b.close(); srv.close();
