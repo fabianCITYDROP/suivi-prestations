@@ -95,13 +95,17 @@ async function seed() {
     await p.evaluate(() => { location.hash = 'retours'; }); await p.waitForTimeout(900);
     return { p, ctx };
   }
-  const shots = [['ordi', { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 }],
+  const shots = [['ordi', { viewport: { width: 1440, height: 800 }, deviceScaleFactor: 1 }],
     ['tel', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }]];
-  const layouts = [['deja-traites', 'jour']];
+  const layouts = [['colonnes', 'colonnes']];
   for (const [lname, layout] of layouts) for (const scheme of ['light', 'dark']) for (const [name, opts] of shots) {
     const { p, ctx } = await open({ ...opts, colorScheme: scheme, layout });
     await p.click('[data-ret-tab="done"]'); await p.waitForTimeout(600);
     await p.screenshot({ path: `${OUT}/${lname}-${name}-${scheme === 'light' ? 'clair' : 'sombre'}.png`, fullPage: name === 'tel' });
+    if (layout === 'colonnes' && name === 'ordi' && scheme === 'light') { await p.mouse.move(170, 600); await p.mouse.wheel(0, 400); await p.waitForTimeout(500);
+      await p.screenshot({ path: `${OUT}/${lname}-${name}-clair-lavage-defile.png` }); }
+    if (layout === 'colonnes' && name === 'tel' && scheme === 'light') { await p.click('[data-ret-type="pare-brise"]'); await p.waitForTimeout(400);
+      await p.screenshot({ path: `${OUT}/${lname}-${name}-clair-vitrage.png`, fullPage: true }); }
     await ctx.close();
   }
   await b.close(); srv.close();

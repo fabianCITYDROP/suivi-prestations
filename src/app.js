@@ -3464,7 +3464,7 @@
       retBack(card); reportWriteError(err);
     }
   }
-  const retBtn = (a, key) => `<button type="button" class="ret-btn${a.primary ? " primary" : ""}" data-ret-act="${a.act}" data-key="${esc(key)}">${a.check ? icon("check") : a.plus ? icon("plus") : ""}${esc(a.label)}</button>`;
+  const retBtn = (a, key) => `<button type="button" class="ret-btn${a.primary ? " primary" : ""}" title="${esc(a.label)}" aria-label="${esc(a.label)}" data-ret-act="${a.act}" data-key="${esc(key)}">${a.check ? icon("check") : a.plus ? icon("plus") : ["unseen", "reopen"].includes(a.act) ? `<span class="ret-btn-undo">${icon("undo")}</span>` : ""}<span class="ret-btn-l">${esc(a.label)}</span></button>`;
   function retCard(it) {
     const v = retView(it);
     const first = v.photos[0];
@@ -3495,15 +3495,24 @@
   const RET_MARKS = { ok: ["check", "Passage fait"], uno: ["uno", "Fait après une autre date"], warn: ["warn", "Remontée"], "warn-red": ["warn", "Problème"] };
   const retMark = (m) => `<span class="ret-mark ${m}" role="img" aria-label="${RET_MARKS[m][1]}"><svg class="icon"><use href="#i-${RET_MARKS[m][0]}"/></svg></span>`;
   // Type de prestation pour ranger « Déjà traités » (vitrage, lavage, intervention, hayon ; les remontées à part).
-  const RET_TYPES = [["lavage", "Lavage"], ["pare-brise", "Vitrage"], ["intervention", "Intervention"], ["hayon", "Hayon"], ["remontee", "Remontées"]];
+  const RET_TYPES = [["lavage", "Lavage"], ["pare-brise", "Vitrage"], ["intervention", "Intervention"], ["remontee", "Remontées"], ["hayon", "Hayon"]];
   const retTypeOf = (it) => (it.kind !== "d" ? "remontee" : it.d.service || "pare-brise");
   // « Déjà traités » : par jour, puis par type dans chaque jour (choix de Fabian, 21/12/2026).
   const byDay = (items) => { const days = []; items.forEach((it) => { const lbl = retDayLabel(it.at); (days.at(-1)?.lbl === lbl ? days.at(-1).items : (days.push({ lbl, items: [] }), days.at(-1).items)).push(it); }); return days; };
   const byType = (items) => RET_TYPES.map(([id, label]) => ({ id, label, items: items.filter((it) => retTypeOf(it) === id) })).filter((t) => t.items.length);
   const retCards = (items) => `<div class="ret-cards">${items.map(retCard).join("")}</div>`;
+  // 21/12 (2) : Fabian veut les types bien séparés : une colonne par type sur ordi (chacune défile seule), des onglets sur téléphone.
+  ret.type = "";
+  const TYPE_ART = { lavage: "Véhicule sale", "pare-brise": "Pare-brise", intervention: "svc-intervention", hayon: "svc-hayon", remontee: "act-problem" };
+  const typeHead = (t, tag = "h2") => `<${tag} class="ret-thead"><span class="ret-ico sm" aria-hidden="true">${retArt(TYPE_ART[t.id])}</span><span>${t.label}</span><em>${t.items.length}</em></${tag}>`;
+  const daysOf = (items) => byDay(items).map((day) => `<h3 class="ret-dh">${esc(day.lbl)}</h3>${retCards(day.items)}`).join("");
   function doneHtml(items) {
-    return byDay(items).map((day) => `<section class="ret-group"><h2 class="ret-gh"><span>${esc(day.lbl)}</span></h2>
-        ${byType(day.items).map((t) => `<h3 class="ret-dh">${t.label}<em>${t.items.length}</em></h3>${retCards(t.items)}`).join("")}</section>`).join("");
+    const types = byType(items);
+    {
+      if (!types.some((t) => t.id === ret.type)) ret.type = types[0]?.id || "";
+      const tabs = `<div class="ret-types" role="tablist">${types.map((t) => `<button type="button" role="tab" data-ret-type="${t.id}" aria-selected="${ret.type === t.id}">${t.label}<span>${t.items.length}</span></button>`).join("")}</div>`;
+      return tabs + `<div class="ret-cols n${types.length}">${types.map((t) => `<section class="ret-col${ret.type === t.id ? " on" : ""}">${typeHead(t)}<div class="ret-col-body">${daysOf(t.items)}</div></section>`).join("")}</div>`;
+    }
   }
   const retDayLabel = (iso) => { const day = iso.slice(0, 10); return day === today() ? "Aujourd'hui" : day === D.addDays(today(), -1) ? "Hier" : D.shortDate(day); };
   function renderRetours() {
@@ -3624,6 +3633,8 @@
   }
   document.querySelectorAll("[data-ret-tab]").forEach((b) => b.addEventListener("click", () => { ret.tab = b.dataset.retTab; renderRetours(); }));
   const retClick = (e) => {
+    const typ = e.target.closest("[data-ret-type]");
+    if (typ) { ret.type = typ.dataset.retType; return renderRetours(); }
     const act = e.target.closest("[data-ret-act]");
     if (act) return retAct(act.dataset.retAct, act.dataset.key);
     const open = e.target.closest("[data-ret-open]");
