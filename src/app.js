@@ -3385,7 +3385,9 @@
         : D.donePartOf(d) ? [{ act: "replan", label: `Replanifier l'${D.donePartOf(d).id === "exterieur" ? "intérieur" : "extérieur"}`, primary: true }, { act: "seen", label: "Vu" }]
         : RET_DECIDE.includes(r.etat) ? [{ act: "replan", label: "Replanifier", primary: true }, { act: "seen", label: "Vu" }]
         : [{ act: "seen", label: "Vu" }];
-      return { art: RET_ART[r.etat] || "ret-fait", kind: "Réponse à une demande", what, note: r.note || "", who: d.prestataire, plate: d.plaque, job, d, photos: r.preuve ? [r.preuve] : [], acts,
+      // 2026-12-21 : petit repère devant le texte dans « Déjà traités » (coche verte = passage fait, flèches = fait après une autre date).
+      const mark = r.etat === "fait" && !D.donePartOf(d) ? (d.reportDe ? "uno" : "ok") : "";
+      return { art: RET_ART[r.etat] || "ret-fait", kind: "Réponse à une demande", what, mark, moved: mark === "uno" ? `Reporté du ${d.reportDe.slice(8, 10)}/${d.reportDe.slice(5, 7)}` : "", note: r.note || "", who: d.prestataire, plate: d.plaque, job, d, photos: r.preuve ? [r.preuve] : [], acts,
         doneLine: done ? "Vu" : "" };
     }
     const p = it.p;
@@ -3393,7 +3395,7 @@
     const handledBy = done ? `Traité${p.traitePar ? " par " + p.traitePar.split("@")[0] : ""}${p.traiteAt ? " le " + atLabel(p.traiteAt) : ""}` : "";
     if (it.kind === "p") {
       const acts = done ? [{ act: "reopen", label: "Rouvrir" }] : [{ act: "handled", label: "Traité", primary: true, check: true }, ...(d ? [{ act: "open", label: "Ouvrir la demande" }] : [])];
-      return { art: "act-problem", kind: "Problème sur un véhicule", what: D.problemSummary(p), note: "", who, plate: p.plaque, job, d, photos: D.reportPhotos(p), erased: !!p.photosEffacees, acts, doneLine: handledBy };
+      return { art: "act-problem", mark: "warn-red", kind: "Problème sur un véhicule", what: D.problemSummary(p), note: "", who, plate: p.plaque, job, d, photos: D.reportPhotos(p), erased: !!p.photosEffacees, acts, doneLine: handledBy };
     }
     const ticks = ticksOf(p);
     const tickText = ticks.join(", ");
@@ -3401,7 +3403,7 @@
     const acts = done ? [{ act: "reopen", label: "Rouvrir" }]
       : canValidateWash(p) ? [{ act: "wash", label: "Valider le lavage", primary: true, check: true }, { act: "new", label: "Créer une demande", sheetOnly: true }, { act: "handled", label: "Traité" }]
       : [{ act: "new", label: "Créer une demande", primary: true, plus: true }, { act: "handled", label: "Traité" }];
-    return { art: ticks.find((q) => self.IssueArt?.has(q)) || "Autre", kind: "Vu en passant", what: ticks.length ? ticks.join(", ") : "Autre", note: ticks.length ? words : "", noteIsText: !ticks.length,
+    return { art: ticks.find((q) => self.IssueArt?.has(q)) || "Autre", mark: "warn", kind: "Vu en passant", what: ticks.length ? ticks.join(", ") : "Autre", note: ticks.length ? words : "", noteIsText: !ticks.length,
       extraArts: ticks.slice(1).filter((q) => self.IssueArt?.has(q)), who, plate: p.plaque, job: "", d: null, photos: D.reportPhotos(p), erased: !!p.photosEffacees, acts, doneLine: handledBy,
       edited: p.modifieAt ? `modifié le ${atLabel(p.modifieAt)}` : "", whatOverride: !ticks.length ? words || p.texte : "" };
   }
@@ -3480,7 +3482,8 @@
       <button type="button" class="ret-open" data-ret-open="${esc(it.key)}" aria-label="${esc(`${v.kind} : ${v.plate} – détail`)}">
         <span class="ret-ico" aria-hidden="true">${retArt(typeArt)}${badge}</span>
         <span class="ret-main">
-          <span class="ret-line">${plateTag(v.plate)}<span class="ret-what">${v.extraArts?.length ? `<span class="ret-minis">${v.extraArts.map((q) => retArt(q, "mini-art")).join("")}</span>` : ""}${esc(v.whatOverride || v.what)}</span></span>
+          <span class="ret-line">${plateTag(v.plate)}<span class="ret-what">${done && v.mark ? retMark(v.mark) : ""}${v.extraArts?.length ? `<span class="ret-minis">${v.extraArts.map((q) => retArt(q, "mini-art")).join("")}</span>` : ""}<span class="ret-what-t">${esc(v.whatOverride || v.what)}</span></span></span>
+          ${v.moved ? `<span class="ret-moved">${esc(v.moved)}</span>` : ""}
           ${v.note ? `<span class="ret-note">${esc(v.note)}</span>` : ""}
           <span class="ret-meta"><span class="ret-time">${esc(time)}</span>${meta ? ` · ${esc(meta)}` : ""}${v.doneLine && v.doneLine !== "Vu" ? ` · ${esc(v.doneLine)}` : ""}${v.edited ? ` · ${esc(v.edited)}` : ""}</span>
         </span>
@@ -3488,6 +3491,19 @@
       </button>
       ${acts.length ? `<div class="ret-acts">${acts.map((a) => retBtn(a, it.key)).join("")}</div>` : ""}
     </article>`;
+  }
+  const RET_MARKS = { ok: ["check", "Passage fait"], uno: ["uno", "Fait après une autre date"], warn: ["warn", "Remontée"], "warn-red": ["warn", "Problème"] };
+  const retMark = (m) => `<span class="ret-mark ${m}" role="img" aria-label="${RET_MARKS[m][1]}"><svg class="icon"><use href="#i-${RET_MARKS[m][0]}"/></svg></span>`;
+  // Type de prestation pour ranger « Déjà traités » (vitrage, lavage, intervention, hayon ; les remontées à part).
+  const RET_TYPES = [["lavage", "Lavage"], ["pare-brise", "Vitrage"], ["intervention", "Intervention"], ["hayon", "Hayon"], ["remontee", "Remontées"]];
+  const retTypeOf = (it) => (it.kind !== "d" ? "remontee" : it.d.service || "pare-brise");
+  // « Déjà traités » : par jour, puis par type dans chaque jour (choix de Fabian, 21/12/2026).
+  const byDay = (items) => { const days = []; items.forEach((it) => { const lbl = retDayLabel(it.at); (days.at(-1)?.lbl === lbl ? days.at(-1).items : (days.push({ lbl, items: [] }), days.at(-1).items)).push(it); }); return days; };
+  const byType = (items) => RET_TYPES.map(([id, label]) => ({ id, label, items: items.filter((it) => retTypeOf(it) === id) })).filter((t) => t.items.length);
+  const retCards = (items) => `<div class="ret-cards">${items.map(retCard).join("")}</div>`;
+  function doneHtml(items) {
+    return byDay(items).map((day) => `<section class="ret-group"><h2 class="ret-gh"><span>${esc(day.lbl)}</span></h2>
+        ${byType(day.items).map((t) => `<h3 class="ret-dh">${t.label}<em>${t.items.length}</em></h3>${retCards(t.items)}`).join("")}</section>`).join("");
   }
   const retDayLabel = (iso) => { const day = iso.slice(0, 10); return day === today() ? "Aujourd'hui" : day === D.addDays(today(), -1) ? "Hier" : D.shortDate(day); };
   function renderRetours() {
@@ -3500,9 +3516,7 @@
     let html;
     if (ret.tab === "done") {
       const items = [...D.seenAnswers(state.demandes).map(answerItem), ...D.handledProblems(state.problems).map(problemItem)].sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, 60);
-      const days = [];
-      items.forEach((it) => { const lbl = retDayLabel(it.at); (days.at(-1)?.lbl === lbl ? days.at(-1).items : (days.push({ lbl, items: [] }), days.at(-1).items)).push(it); });
-      html = items.length ? days.map((day) => `<section class="ret-group"><h2 class="ret-gh"><span>${esc(day.lbl)}</span></h2><div class="ret-cards">${day.items.map(retCard).join("")}</div></section>`).join("")
+      html = items.length ? doneHtml(items)
         + `<p class="ret-foot">Les 40 derniers retours vus et les 40 derniers problèmes traités.</p>`
         : `<div class="ret-empty"><span class="ret-ico xl" aria-hidden="true">${retArt("faits-vide")}</span><b>Rien de traité pour l'instant</b><span>Les retours rangés avec « Vu » ou « Traité » restent ici quelques semaines.</span></div>`;
     } else if (!all) {

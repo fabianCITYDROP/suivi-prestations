@@ -31,7 +31,6 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 .ret-ico.lg .ret-art, .pho-ico.lg .pho-art { width: 34px; height: 34px; }
 .ret-ico.xl, .pho-ico.xl { width: 56px; height: 56px; border-radius: 15px; }
 .ret-ico.xl .ret-art, .pho-ico.xl .pho-art { width: 42px; height: 42px; }
-.ret-thumb { width: 48px; height: 48px; border-radius: 10px; }
 
 /* Cartes des prestataires : moins de marge, coins moins ronds, plaque plus fine. */
 .job { padding: 12px; gap: 10px; border-radius: 16px; }
@@ -153,7 +152,6 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 .ret-note { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ret-meta { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ret-time { font-size: 12.5px; color: var(--ink); font-weight: 600; }
-.ret-thumb { width: 38px; height: 38px; border-radius: 8px; }
 .ret-acts { gap: 6px; padding: 0 12px 10px 54px; }
 .ret-btn { min-height: 30px; padding: 0 12px; font-size: 13px; }
 .ret-btn .icon { width: 14px; height: 14px; }
@@ -180,3 +178,21 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 /* « Ce qui a été fait » on a complete wash: Tout / Extérieur seul / Intérieur seul. */
 .part-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .part-chips .day-chip { text-transform: none; font-size: 14px; }
+
+/* « Déjà traités » (Fabian, 21/12) : un petit repère devant le texte — coche verte (passage fait), flèches vertes (fait après
+   une autre date), triangle orange (remontée : véhicule sale…), triangle rouge (problème). Rangement par type de prestation. */
+.ret-what { display: inline-flex; align-items: center; gap: 5px; }
+.ret-mark { flex: none; display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; }
+.ret-mark .icon { width: 11px; height: 11px; stroke-width: 3; }
+.ret-mark.ok, .ret-mark.uno { background: var(--st-done); color: #fff; }
+.ret-mark.uno .icon { width: 11px; height: 11px; stroke-width: 2.6; }
+.ret-mark.warn, .ret-mark.warn-red { width: 16px; height: 16px; border-radius: 0; background: none; color: var(--st-todo); }
+.ret-mark.warn-red { color: var(--danger); }
+.ret-mark.warn .icon, .ret-mark.warn-red .icon { width: 16px; height: 16px; stroke-width: 2.2; }
+.ret-dh { display: flex; align-items: baseline; gap: 6px; margin: 12px 6px 6px; font: 600 13px var(--f-body); color: var(--ink); }
+.ret-dh em { font-style: normal; color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ret-gh + .ret-dh { margin-top: 2px; }
+.ret-what-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ret-mark.uno .icon { width: 12px; height: 12px; stroke-width: 2.4; }
+@media (max-width: 699px) { .ret-card.side .ret-what-t { white-space: normal; } }
+.ret-moved { display: block; font-size: 12.5px; font-weight: 600; color: var(--st-done); white-space: nowrap; }

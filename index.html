@@ -2851,7 +2851,6 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 .ret-ico.lg .ret-art, .pho-ico.lg .pho-art { width: 34px; height: 34px; }
 .ret-ico.xl, .pho-ico.xl { width: 56px; height: 56px; border-radius: 15px; }
 .ret-ico.xl .ret-art, .pho-ico.xl .pho-art { width: 42px; height: 42px; }
-.ret-thumb { width: 48px; height: 48px; border-radius: 10px; }
 
 /* Cartes des prestataires : moins de marge, coins moins ronds, plaque plus fine. */
 .job { padding: 12px; gap: 10px; border-radius: 16px; }
@@ -2973,7 +2972,6 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 .ret-note { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ret-meta { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ret-time { font-size: 12.5px; color: var(--ink); font-weight: 600; }
-.ret-thumb { width: 38px; height: 38px; border-radius: 8px; }
 .ret-acts { gap: 6px; padding: 0 12px 10px 54px; }
 .ret-btn { min-height: 30px; padding: 0 12px; font-size: 13px; }
 .ret-btn .icon { width: 14px; height: 14px; }
@@ -3000,6 +2998,24 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 /* « Ce qui a été fait » on a complete wash: Tout / Extérieur seul / Intérieur seul. */
 .part-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .part-chips .day-chip { text-transform: none; font-size: 14px; }
+
+/* « Déjà traités » (Fabian, 21/12) : un petit repère devant le texte — coche verte (passage fait), flèches vertes (fait après
+   une autre date), triangle orange (remontée : véhicule sale…), triangle rouge (problème). Rangement par type de prestation. */
+.ret-what { display: inline-flex; align-items: center; gap: 5px; }
+.ret-mark { flex: none; display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; }
+.ret-mark .icon { width: 11px; height: 11px; stroke-width: 3; }
+.ret-mark.ok, .ret-mark.uno { background: var(--st-done); color: #fff; }
+.ret-mark.uno .icon { width: 11px; height: 11px; stroke-width: 2.6; }
+.ret-mark.warn, .ret-mark.warn-red { width: 16px; height: 16px; border-radius: 0; background: none; color: var(--st-todo); }
+.ret-mark.warn-red { color: var(--danger); }
+.ret-mark.warn .icon, .ret-mark.warn-red .icon { width: 16px; height: 16px; stroke-width: 2.2; }
+.ret-dh { display: flex; align-items: baseline; gap: 6px; margin: 12px 6px 6px; font: 600 13px var(--f-body); color: var(--ink); }
+.ret-dh em { font-style: normal; color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ret-gh + .ret-dh { margin-top: 2px; }
+.ret-what-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ret-mark.uno .icon { width: 12px; height: 12px; stroke-width: 2.4; }
+@media (max-width: 699px) { .ret-card.side .ret-what-t { white-space: normal; } }
+.ret-moved { display: block; font-size: 12.5px; font-weight: 600; color: var(--st-done); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -3012,6 +3028,8 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-uno" viewBox="0 0 24 24"><path d="M8 3.5 4.5 7 8 10.5"/><path d="M4.5 7H15a4.5 4.5 0 0 1 4.5 4.5"/><path d="m16 20.5 3.5-3.5-3.5-3.5"/><path d="M19.5 17H9a4.5 4.5 0 0 1-4.5-4.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.3 4.2 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.2M12 17h.01"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></symbol>
@@ -5343,6 +5361,8 @@ window.SUIVI_FIREBASE_CONFIG = {
       const fields = { date: demande.retour.date, dateFin: demande.retour.date, debut: demande.retour.debut || demande.debut || "", statut: "confirmee" };
       return writeWithHistory(demandeRef(demande.id), "update", {
         ...fields, ...D.statusTimestamps(demande, "confirmee", now),
+        // reportDe : la date d'avant, pour montrer plus tard « fait après une autre date » (flèches) dans Retours.
+        ...(demande.date && demande.date !== fields.date ? { reportDe: demande.date } : {}),
         retour: { ...demande.retour, vu: true }, updatedAt: now,
       }, historyEntry(demande, "modification", D.changesBetween(demande, fields)));
     }
@@ -10285,7 +10305,9 @@ function page(texte) {
         : D.donePartOf(d) ? [{ act: "replan", label: `Replanifier l'${D.donePartOf(d).id === "exterieur" ? "intérieur" : "extérieur"}`, primary: true }, { act: "seen", label: "Vu" }]
         : RET_DECIDE.includes(r.etat) ? [{ act: "replan", label: "Replanifier", primary: true }, { act: "seen", label: "Vu" }]
         : [{ act: "seen", label: "Vu" }];
-      return { art: RET_ART[r.etat] || "ret-fait", kind: "Réponse à une demande", what, note: r.note || "", who: d.prestataire, plate: d.plaque, job, d, photos: r.preuve ? [r.preuve] : [], acts,
+      // 2026-12-21 : petit repère devant le texte dans « Déjà traités » (coche verte = passage fait, flèches = fait après une autre date).
+      const mark = r.etat === "fait" && !D.donePartOf(d) ? (d.reportDe ? "uno" : "ok") : "";
+      return { art: RET_ART[r.etat] || "ret-fait", kind: "Réponse à une demande", what, mark, moved: mark === "uno" ? `Reporté du ${d.reportDe.slice(8, 10)}/${d.reportDe.slice(5, 7)}` : "", note: r.note || "", who: d.prestataire, plate: d.plaque, job, d, photos: r.preuve ? [r.preuve] : [], acts,
         doneLine: done ? "Vu" : "" };
     }
     const p = it.p;
@@ -10293,7 +10315,7 @@ function page(texte) {
     const handledBy = done ? `Traité${p.traitePar ? " par " + p.traitePar.split("@")[0] : ""}${p.traiteAt ? " le " + atLabel(p.traiteAt) : ""}` : "";
     if (it.kind === "p") {
       const acts = done ? [{ act: "reopen", label: "Rouvrir" }] : [{ act: "handled", label: "Traité", primary: true, check: true }, ...(d ? [{ act: "open", label: "Ouvrir la demande" }] : [])];
-      return { art: "act-problem", kind: "Problème sur un véhicule", what: D.problemSummary(p), note: "", who, plate: p.plaque, job, d, photos: D.reportPhotos(p), erased: !!p.photosEffacees, acts, doneLine: handledBy };
+      return { art: "act-problem", mark: "warn-red", kind: "Problème sur un véhicule", what: D.problemSummary(p), note: "", who, plate: p.plaque, job, d, photos: D.reportPhotos(p), erased: !!p.photosEffacees, acts, doneLine: handledBy };
     }
     const ticks = ticksOf(p);
     const tickText = ticks.join(", ");
@@ -10301,7 +10323,7 @@ function page(texte) {
     const acts = done ? [{ act: "reopen", label: "Rouvrir" }]
       : canValidateWash(p) ? [{ act: "wash", label: "Valider le lavage", primary: true, check: true }, { act: "new", label: "Créer une demande", sheetOnly: true }, { act: "handled", label: "Traité" }]
       : [{ act: "new", label: "Créer une demande", primary: true, plus: true }, { act: "handled", label: "Traité" }];
-    return { art: ticks.find((q) => self.IssueArt?.has(q)) || "Autre", kind: "Vu en passant", what: ticks.length ? ticks.join(", ") : "Autre", note: ticks.length ? words : "", noteIsText: !ticks.length,
+    return { art: ticks.find((q) => self.IssueArt?.has(q)) || "Autre", mark: "warn", kind: "Vu en passant", what: ticks.length ? ticks.join(", ") : "Autre", note: ticks.length ? words : "", noteIsText: !ticks.length,
       extraArts: ticks.slice(1).filter((q) => self.IssueArt?.has(q)), who, plate: p.plaque, job: "", d: null, photos: D.reportPhotos(p), erased: !!p.photosEffacees, acts, doneLine: handledBy,
       edited: p.modifieAt ? `modifié le ${atLabel(p.modifieAt)}` : "", whatOverride: !ticks.length ? words || p.texte : "" };
   }
@@ -10380,7 +10402,8 @@ function page(texte) {
       <button type="button" class="ret-open" data-ret-open="${esc(it.key)}" aria-label="${esc(`${v.kind} : ${v.plate} – détail`)}">
         <span class="ret-ico" aria-hidden="true">${retArt(typeArt)}${badge}</span>
         <span class="ret-main">
-          <span class="ret-line">${plateTag(v.plate)}<span class="ret-what">${v.extraArts?.length ? `<span class="ret-minis">${v.extraArts.map((q) => retArt(q, "mini-art")).join("")}</span>` : ""}${esc(v.whatOverride || v.what)}</span></span>
+          <span class="ret-line">${plateTag(v.plate)}<span class="ret-what">${done && v.mark ? retMark(v.mark) : ""}${v.extraArts?.length ? `<span class="ret-minis">${v.extraArts.map((q) => retArt(q, "mini-art")).join("")}</span>` : ""}<span class="ret-what-t">${esc(v.whatOverride || v.what)}</span></span></span>
+          ${v.moved ? `<span class="ret-moved">${esc(v.moved)}</span>` : ""}
           ${v.note ? `<span class="ret-note">${esc(v.note)}</span>` : ""}
           <span class="ret-meta"><span class="ret-time">${esc(time)}</span>${meta ? ` · ${esc(meta)}` : ""}${v.doneLine && v.doneLine !== "Vu" ? ` · ${esc(v.doneLine)}` : ""}${v.edited ? ` · ${esc(v.edited)}` : ""}</span>
         </span>
@@ -10388,6 +10411,19 @@ function page(texte) {
       </button>
       ${acts.length ? `<div class="ret-acts">${acts.map((a) => retBtn(a, it.key)).join("")}</div>` : ""}
     </article>`;
+  }
+  const RET_MARKS = { ok: ["check", "Passage fait"], uno: ["uno", "Fait après une autre date"], warn: ["warn", "Remontée"], "warn-red": ["warn", "Problème"] };
+  const retMark = (m) => `<span class="ret-mark ${m}" role="img" aria-label="${RET_MARKS[m][1]}"><svg class="icon"><use href="#i-${RET_MARKS[m][0]}"/></svg></span>`;
+  // Type de prestation pour ranger « Déjà traités » (vitrage, lavage, intervention, hayon ; les remontées à part).
+  const RET_TYPES = [["lavage", "Lavage"], ["pare-brise", "Vitrage"], ["intervention", "Intervention"], ["hayon", "Hayon"], ["remontee", "Remontées"]];
+  const retTypeOf = (it) => (it.kind !== "d" ? "remontee" : it.d.service || "pare-brise");
+  // « Déjà traités » : par jour, puis par type dans chaque jour (choix de Fabian, 21/12/2026).
+  const byDay = (items) => { const days = []; items.forEach((it) => { const lbl = retDayLabel(it.at); (days.at(-1)?.lbl === lbl ? days.at(-1).items : (days.push({ lbl, items: [] }), days.at(-1).items)).push(it); }); return days; };
+  const byType = (items) => RET_TYPES.map(([id, label]) => ({ id, label, items: items.filter((it) => retTypeOf(it) === id) })).filter((t) => t.items.length);
+  const retCards = (items) => `<div class="ret-cards">${items.map(retCard).join("")}</div>`;
+  function doneHtml(items) {
+    return byDay(items).map((day) => `<section class="ret-group"><h2 class="ret-gh"><span>${esc(day.lbl)}</span></h2>
+        ${byType(day.items).map((t) => `<h3 class="ret-dh">${t.label}<em>${t.items.length}</em></h3>${retCards(t.items)}`).join("")}</section>`).join("");
   }
   const retDayLabel = (iso) => { const day = iso.slice(0, 10); return day === today() ? "Aujourd'hui" : day === D.addDays(today(), -1) ? "Hier" : D.shortDate(day); };
   function renderRetours() {
@@ -10400,9 +10436,7 @@ function page(texte) {
     let html;
     if (ret.tab === "done") {
       const items = [...D.seenAnswers(state.demandes).map(answerItem), ...D.handledProblems(state.problems).map(problemItem)].sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, 60);
-      const days = [];
-      items.forEach((it) => { const lbl = retDayLabel(it.at); (days.at(-1)?.lbl === lbl ? days.at(-1).items : (days.push({ lbl, items: [] }), days.at(-1).items)).push(it); });
-      html = items.length ? days.map((day) => `<section class="ret-group"><h2 class="ret-gh"><span>${esc(day.lbl)}</span></h2><div class="ret-cards">${day.items.map(retCard).join("")}</div></section>`).join("")
+      html = items.length ? doneHtml(items)
         + `<p class="ret-foot">Les 40 derniers retours vus et les 40 derniers problèmes traités.</p>`
         : `<div class="ret-empty"><span class="ret-ico xl" aria-hidden="true">${retArt("faits-vide")}</span><b>Rien de traité pour l'instant</b><span>Les retours rangés avec « Vu » ou « Traité » restent ici quelques semaines.</span></div>`;
     } else if (!all) {
