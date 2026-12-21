@@ -3017,11 +3017,11 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 @media (max-width: 699px) { .ret-card.side .ret-what-t { white-space: normal; } }
 .ret-moved { display: block; font-size: 12.5px; font-weight: 600; color: var(--st-done); white-space: nowrap; }
 
-/* « Déjà traités » séparé par type (exemples 21/12, 2) : colonnes sur ordi / onglets sur téléphone, ou un bloc par type. */
+/* « Déjà traités » séparé par type (exemples 21/12, 2) : colonnes sur ordi, onglets sur téléphone. */
 .ret-thead { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font: 700 17px var(--f-body); letter-spacing: -.01em; color: var(--ink); }
 .ret-thead em { font-style: normal; font-weight: 500; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .ret-thead .ret-ico { width: 30px; height: 30px; }
-.ret-col .ret-dh, .ret-block .ret-dh { margin: 10px 4px 6px; color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.ret-col .ret-dh { margin: 10px 4px 6px; color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 .ret-types { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -4px 0 12px; padding: 2px 0; }
 .ret-types::-webkit-scrollbar { display: none; }
 .ret-types button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px;
@@ -3041,14 +3041,12 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
   .ret-col .ret-thead { display: flex; padding: 0 4px; }
   .ret-cols.n4 .ret-btn, .ret-cols.n5 .ret-btn { padding: 0 10px; }
 }
-.ret-block { margin-top: 16px; padding: 12px 10px 10px; border-radius: 16px; background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
-.ret-block .ret-thead { padding: 0 4px; }
 .ret-btn-undo { display: none; }
-/* Dans les colonnes / blocs, « Remettre à traiter » devient une petite flèche ronde (le texte reste au survol et pour le lecteur d'écran). */
-.ret-col .ret-card.side .ret-btn, .ret-block .ret-card.side .ret-btn { width: 32px; min-height: 32px; padding: 0; border-radius: 50%; justify-content: center; }
-.ret-col .ret-card.side .ret-btn-l, .ret-block .ret-card.side .ret-btn-l { display: none; }
-.ret-col .ret-card.side .ret-btn-undo, .ret-block .ret-card.side .ret-btn-undo { display: inline-flex; }
-.ret-col .ret-card.side .ret-btn .icon, .ret-block .ret-card.side .ret-btn .icon { width: 16px; height: 16px; }
+/* Dans les colonnes, « Remettre à traiter » devient une petite flèche ronde (le texte reste au survol et pour le lecteur d'écran). */
+.ret-col .ret-card.side .ret-btn { width: 32px; min-height: 32px; padding: 0; border-radius: 50%; justify-content: center; }
+.ret-col .ret-card.side .ret-btn-l { display: none; }
+.ret-col .ret-card.side .ret-btn-undo { display: inline-flex; }
+.ret-col .ret-card.side .ret-btn .icon { width: 16px; height: 16px; }
 @media (min-width: 900px) { .ret-cols.n5 { --cols: 5; } }
 .ret-col .ret-line { flex-wrap: wrap; row-gap: 3px; }
 .ret-col .ret-what { flex-basis: 100%; }
@@ -10459,29 +10457,24 @@ function page(texte) {
   const RET_MARKS = { ok: ["check", "Passage fait"], uno: ["uno", "Fait après une autre date"], warn: ["warn", "Remontée"], "warn-red": ["warn", "Problème"] };
   const retMark = (m) => `<span class="ret-mark ${m}" role="img" aria-label="${RET_MARKS[m][1]}"><svg class="icon"><use href="#i-${RET_MARKS[m][0]}"/></svg></span>`;
   // Type de prestation pour ranger « Déjà traités » (vitrage, lavage, intervention, hayon ; les remontées à part).
-  const RET_TYPES = [["lavage", "Lavage"], ["pare-brise", "Vitrage"], ["intervention", "Intervention"], ["hayon", "Hayon"], ["remontee", "Remontées"]];
+  const RET_TYPES = [["lavage", "Lavage"], ["pare-brise", "Vitrage"], ["intervention", "Intervention"], ["remontee", "Remontées"], ["hayon", "Hayon"]];
   const retTypeOf = (it) => (it.kind !== "d" ? "remontee" : it.d.service || "pare-brise");
   // « Déjà traités » : par jour, puis par type dans chaque jour (choix de Fabian, 21/12/2026).
   const byDay = (items) => { const days = []; items.forEach((it) => { const lbl = retDayLabel(it.at); (days.at(-1)?.lbl === lbl ? days.at(-1).items : (days.push({ lbl, items: [] }), days.at(-1).items)).push(it); }); return days; };
   const byType = (items) => RET_TYPES.map(([id, label]) => ({ id, label, items: items.filter((it) => retTypeOf(it) === id) })).filter((t) => t.items.length);
   const retCards = (items) => `<div class="ret-cards">${items.map(retCard).join("")}</div>`;
-  // 21/12 (2) : Fabian veut les types bien séparés. Exemples : « colonnes » (une colonne par type sur ordi, onglets sur téléphone)
-  // ou « blocs » (un grand bloc par type, l'un sous l'autre). Réglage provisoire localStorage.retLayout, le temps qu'il choisisse.
-  ret.layout = (() => { try { return localStorage.getItem("retLayout") || "colonnes"; } catch { return "colonnes"; } })();
+  // 21/12 (2) : Fabian veut les types bien séparés : une colonne par type sur ordi (chacune défile seule), des onglets sur téléphone.
   ret.type = "";
   const TYPE_ART = { lavage: "Véhicule sale", "pare-brise": "Pare-brise", intervention: "svc-intervention", hayon: "svc-hayon", remontee: "act-problem" };
   const typeHead = (t, tag = "h2") => `<${tag} class="ret-thead"><span class="ret-ico sm" aria-hidden="true">${retArt(TYPE_ART[t.id])}</span><span>${t.label}</span><em>${t.items.length}</em></${tag}>`;
   const daysOf = (items) => byDay(items).map((day) => `<h3 class="ret-dh">${esc(day.lbl)}</h3>${retCards(day.items)}`).join("");
   function doneHtml(items) {
     const types = byType(items);
-    if (ret.layout === "colonnes") {
+    {
       if (!types.some((t) => t.id === ret.type)) ret.type = types[0]?.id || "";
       const tabs = `<div class="ret-types" role="tablist">${types.map((t) => `<button type="button" role="tab" data-ret-type="${t.id}" aria-selected="${ret.type === t.id}">${t.label}<span>${t.items.length}</span></button>`).join("")}</div>`;
       return tabs + `<div class="ret-cols n${types.length}">${types.map((t) => `<section class="ret-col${ret.type === t.id ? " on" : ""}">${typeHead(t)}<div class="ret-col-body">${daysOf(t.items)}</div></section>`).join("")}</div>`;
     }
-    if (ret.layout === "blocs") return types.map((t) => `<section class="ret-block">${typeHead(t)}${daysOf(t.items)}</section>`).join("");
-    return byDay(items).map((day) => `<section class="ret-group"><h2 class="ret-gh"><span>${esc(day.lbl)}</span></h2>
-        ${byType(day.items).map((t) => `<h3 class="ret-dh">${t.label}<em>${t.items.length}</em></h3>${retCards(t.items)}`).join("")}</section>`).join("");
   }
   const retDayLabel = (iso) => { const day = iso.slice(0, 10); return day === today() ? "Aujourd'hui" : day === D.addDays(today(), -1) ? "Hier" : D.shortDate(day); };
   function renderRetours() {

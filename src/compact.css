@@ -197,11 +197,11 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 @media (max-width: 699px) { .ret-card.side .ret-what-t { white-space: normal; } }
 .ret-moved { display: block; font-size: 12.5px; font-weight: 600; color: var(--st-done); white-space: nowrap; }
 
-/* « Déjà traités » séparé par type (exemples 21/12, 2) : colonnes sur ordi / onglets sur téléphone, ou un bloc par type. */
+/* « Déjà traités » séparé par type (exemples 21/12, 2) : colonnes sur ordi, onglets sur téléphone. */
 .ret-thead { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font: 700 17px var(--f-body); letter-spacing: -.01em; color: var(--ink); }
 .ret-thead em { font-style: normal; font-weight: 500; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .ret-thead .ret-ico { width: 30px; height: 30px; }
-.ret-col .ret-dh, .ret-block .ret-dh { margin: 10px 4px 6px; color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.ret-col .ret-dh { margin: 10px 4px 6px; color: var(--ink-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 .ret-types { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -4px 0 12px; padding: 2px 0; }
 .ret-types::-webkit-scrollbar { display: none; }
 .ret-types button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px;
@@ -221,14 +221,12 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
   .ret-col .ret-thead { display: flex; padding: 0 4px; }
   .ret-cols.n4 .ret-btn, .ret-cols.n5 .ret-btn { padding: 0 10px; }
 }
-.ret-block { margin-top: 16px; padding: 12px 10px 10px; border-radius: 16px; background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
-.ret-block .ret-thead { padding: 0 4px; }
 .ret-btn-undo { display: none; }
-/* Dans les colonnes / blocs, « Remettre à traiter » devient une petite flèche ronde (le texte reste au survol et pour le lecteur d'écran). */
-.ret-col .ret-card.side .ret-btn, .ret-block .ret-card.side .ret-btn { width: 32px; min-height: 32px; padding: 0; border-radius: 50%; justify-content: center; }
-.ret-col .ret-card.side .ret-btn-l, .ret-block .ret-card.side .ret-btn-l { display: none; }
-.ret-col .ret-card.side .ret-btn-undo, .ret-block .ret-card.side .ret-btn-undo { display: inline-flex; }
-.ret-col .ret-card.side .ret-btn .icon, .ret-block .ret-card.side .ret-btn .icon { width: 16px; height: 16px; }
+/* Dans les colonnes, « Remettre à traiter » devient une petite flèche ronde (le texte reste au survol et pour le lecteur d'écran). */
+.ret-col .ret-card.side .ret-btn { width: 32px; min-height: 32px; padding: 0; border-radius: 50%; justify-content: center; }
+.ret-col .ret-card.side .ret-btn-l { display: none; }
+.ret-col .ret-card.side .ret-btn-undo { display: inline-flex; }
+.ret-col .ret-card.side .ret-btn .icon { width: 16px; height: 16px; }
 @media (min-width: 900px) { .ret-cols.n5 { --cols: 5; } }
 .ret-col .ret-line { flex-wrap: wrap; row-gap: 3px; }
 .ret-col .ret-what { flex-basis: 100%; }
