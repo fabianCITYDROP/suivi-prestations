@@ -3052,6 +3052,13 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 @media (min-width: 900px) { .ret-cols.n5 { --cols: 5; } }
 .ret-col .ret-line { flex-wrap: wrap; row-gap: 3px; }
 .ret-col .ret-what { flex-basis: 100%; }
+/* Sur ordi, chaque colonne défile seule à la molette (Fabian 21/12) : la page ne bouge pas, le titre de la colonne reste en haut. */
+@media (min-width: 900px) {
+  .ret-cols { height: calc(100dvh - 232px); min-height: 360px; }
+  .ret-col, .ret-col.on { display: flex; flex-direction: column; height: 100%; min-height: 0; padding-bottom: 0; }
+  .ret-col-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px 10px; scrollbar-width: thin; }
+  #view-retours:has(.ret-cols) .ret-foot { display: none; }
+}
 </style>
 </head>
 <body>
@@ -10470,7 +10477,7 @@ function page(texte) {
     if (ret.layout === "colonnes") {
       if (!types.some((t) => t.id === ret.type)) ret.type = types[0]?.id || "";
       const tabs = `<div class="ret-types" role="tablist">${types.map((t) => `<button type="button" role="tab" data-ret-type="${t.id}" aria-selected="${ret.type === t.id}">${t.label}<span>${t.items.length}</span></button>`).join("")}</div>`;
-      return tabs + `<div class="ret-cols n${types.length}">${types.map((t) => `<section class="ret-col${ret.type === t.id ? " on" : ""}">${typeHead(t)}${daysOf(t.items)}</section>`).join("")}</div>`;
+      return tabs + `<div class="ret-cols n${types.length}">${types.map((t) => `<section class="ret-col${ret.type === t.id ? " on" : ""}">${typeHead(t)}<div class="ret-col-body">${daysOf(t.items)}</div></section>`).join("")}</div>`;
     }
     if (ret.layout === "blocs") return types.map((t) => `<section class="ret-block">${typeHead(t)}${daysOf(t.items)}</section>`).join("");
     return byDay(items).map((day) => `<section class="ret-group"><h2 class="ret-gh"><span>${esc(day.lbl)}</span></h2>

@@ -232,3 +232,10 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 @media (min-width: 900px) { .ret-cols.n5 { --cols: 5; } }
 .ret-col .ret-line { flex-wrap: wrap; row-gap: 3px; }
 .ret-col .ret-what { flex-basis: 100%; }
+/* Sur ordi, chaque colonne défile seule à la molette (Fabian 21/12) : la page ne bouge pas, le titre de la colonne reste en haut. */
+@media (min-width: 900px) {
+  .ret-cols { height: calc(100dvh - 232px); min-height: 360px; }
+  .ret-col, .ret-col.on { display: flex; flex-direction: column; height: 100%; min-height: 0; padding-bottom: 0; }
+  .ret-col-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px 10px; scrollbar-width: thin; }
+  #view-retours:has(.ret-cols) .ret-foot { display: none; }
+}

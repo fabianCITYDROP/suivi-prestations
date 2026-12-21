@@ -3513,7 +3513,7 @@
     if (ret.layout === "colonnes") {
       if (!types.some((t) => t.id === ret.type)) ret.type = types[0]?.id || "";
       const tabs = `<div class="ret-types" role="tablist">${types.map((t) => `<button type="button" role="tab" data-ret-type="${t.id}" aria-selected="${ret.type === t.id}">${t.label}<span>${t.items.length}</span></button>`).join("")}</div>`;
-      return tabs + `<div class="ret-cols n${types.length}">${types.map((t) => `<section class="ret-col${ret.type === t.id ? " on" : ""}">${typeHead(t)}${daysOf(t.items)}</section>`).join("")}</div>`;
+      return tabs + `<div class="ret-cols n${types.length}">${types.map((t) => `<section class="ret-col${ret.type === t.id ? " on" : ""}">${typeHead(t)}<div class="ret-col-body">${daysOf(t.items)}</div></section>`).join("")}</div>`;
     }
     if (ret.layout === "blocs") return types.map((t) => `<section class="ret-block">${typeHead(t)}${daysOf(t.items)}</section>`).join("");
     return byDay(items).map((day) => `<section class="ret-group"><h2 class="ret-gh"><span>${esc(day.lbl)}</span></h2>
