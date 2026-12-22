@@ -3807,27 +3807,66 @@ window.SUIVI_FIREBASE_CONFIG = {
     { id: "arriere-gauche", label: "Arrière gauche" }, { id: "arriere-droite", label: "Arrière droite" }];
   const isGlass = (d) => (d.service || "pare-brise") === "pare-brise";
   const plainText = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  // Typed by hand (comment of « Nouvelle demande », 2026-12-22) or read in a mail: typos and shorthands are expected
+  // (« costode », « AVD », « av.d », « avt droit », « arr g », « côté passager » = droite, « conducteur » = gauche). Words are compared with up to one
+  // slip (two for a long word), so « custde » or « droiet » still count; short words must be exact.
+  function typoDistance(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+    return d[a.length][b.length];
+  }
+  const looksLike = (word, targets) => targets.some((t) => word === t || (word.length >= 4 && t.length >= 5 && typoDistance(word, t) <= (t.length >= 7 ? 2 : 1)));
+  const wordsOf = (t) => t.split(/[^a-z0-9]+/).filter(Boolean);
   function glassInText(text) {
     const t = plainText(text).replace(/l[e]ve.?vitres?/g, "");
-    if (/custode/.test(t)) return "custode";
-    if (/pare.?brise/.test(t)) return "pare-brise";
-    if (/\bvitre|\bglace\b|vitrage/.test(t)) return "vitre";
+    const words = wordsOf(t);
+    if (words.some((w) => w.startsWith("custod") || looksLike(w, ["custode", "custodes"]))) return "custode";
+    const joined = t.replace(/[^a-z]+/g, "");
+    if (/pa(r|rr)e?br[iy][sz]/.test(joined) || words.some((w) => looksLike(w, ["parebrise", "parbrise"]))) return "pare-brise";
+    if (/vitrage/.test(t) || words.some((w) => /^vit+res?$/.test(w) || /^desc/.test(w) || looksLike(w, ["vitre", "vitres", "glace", "glaces", "fenetre", "laterale", "lateral", "descendante"]))) return "vitre";
     return "";
   }
-  function sideInText(text) {
+  const FRONT_WORDS = ["avant", "avt", "av"];
+  const REAR_WORDS = ["arriere", "arrier", "ar", "arr", "arri"];
+  const RIGHT_WORDS = ["droite", "droit", "dte", "drt", "dr"];
+  const LEFT_WORDS = ["gauche", "gche", "gch", "gau"];
+  // Returns { front: true|false|null, right: true|false|null }: what the text says of the position, even half of it.
+  function sidePartsInText(text) {
     const t = plainText(text);
-    const short = t.match(/\b(av|ar)\.?\s?(d|g)\b/);
-    const front = short ? short[1] === "av" : /\bavant\b|\bav\b/.test(t) ? true : /\barriere\b|\barr?\b/.test(t) ? false : null;
-    const right = short ? short[2] === "d" : /\bdroit/.test(t) ? true : /\bgauche\b/.test(t) ? false : null;
-    if (front == null || right == null) return "";
-    return `${front ? "avant" : "arriere"}-${right ? "droite" : "gauche"}`;
+    const short = t.match(/(?:^|[^a-z])(avt?|arr?)\s*[.\/-]?\s*(d|g|dr|dt|dte|gch|ga)(?![a-z])/);
+    if (short) return { front: short[1].startsWith("av"), right: short[2].startsWith("d") };
+    let front = null, right = null;
+    for (const w of wordsOf(t)) {
+      if (front == null && (FRONT_WORDS.includes(w) || (w !== "avait" && looksLike(w, ["avant"])))) front = true;
+      else if (front == null && (REAR_WORDS.includes(w) || looksLike(w, ["arriere"]))) front = false;
+      if (right == null && (RIGHT_WORDS.includes(w) || looksLike(w, ["droite"]) || /^pas+ag+e?r/.test(w))) right = true;
+      else if (right == null && (LEFT_WORDS.includes(w) || looksLike(w, ["gauche"]) || /^cond?uc?t+eu?r/.test(w))) right = false;
+    }
+    return { front, right };
+  }
+  // allowed = the positions this glass can have (a van's custode is at the front): « custode droite » is then enough.
+  function sideInText(text, allowed) {
+    let { front, right } = sidePartsInText(text);
+    if (right == null) return "";
+    const sideWord = right ? "droite" : "gauche";
+    if (front == null) {
+      const fits = (allowed || []).map((x) => x.id || x).filter((id) => id.endsWith(sideWord));
+      return fits.length === 1 ? fits[0] : "";
+    }
+    return `${front ? "avant" : "arriere"}-${sideWord}`;
   }
   // Custodes are at the front on the vans; only the minibuses and the 208 also have rear ones (Fabian, 2026-12-11).
   // vehicle = what the app knows of the plate (its Metabase code « MINIBUS-9P », « 208 »…).
   const hasRearCustodes = (d, vehicle) => /minibus|\b208\b/i.test([d?.modele, d?.modeleMail, vehicle?.modele, vehicle?.code].filter(Boolean).join(" "));
   const glassSidesFor = (d, vehicle) => (glassKindOf(d).id === "custode" && !hasRearCustodes(d, vehicle) ? GLASS_SIDES.filter((x) => x.id.startsWith("avant")) : GLASS_SIDES);
   const glassKindOf = (d) => GLASS_KINDS.find((k) => k.id === (d.vitre || glassInText(d.tache))) || GLASS_KINDS[0];
-  const glassSideOf = (d) => (glassKindOf(d).sided ? GLASS_SIDES.find((s) => s.id === (d.cote || sideInText(d.tache))) || null : null);
+  const glassSideOf = (d) => (glassKindOf(d).sided ? GLASS_SIDES.find((s) => s.id === (d.cote || sideInText(d.tache, glassSidesFor(d)) || (d.source === "mail" ? sideInText(d.notes, glassSidesFor(d)) : ""))) || null : null);
   const glassLabel = (d) => [glassKindOf(d).label, glassSideOf(d)?.label.toLowerCase()].filter(Boolean).join(" ");
   const jobLabel = (d) => (isWash(d) ? washKindOf(d).label : isGlass(d) ? glassLabel(d) : serviceOf(d.service).label);
   const jobTitle = (d) => (isWash(d) ? washKindOf(d).label.toLowerCase() : isGlass(d) ? `remplacement ${glassLabel(d).toLowerCase()}` : serviceOf(d.service).title);
@@ -8601,7 +8640,22 @@ function page(texte) {
     input.dataset.filledKey = key;
     return vehicle;
   }
+  // Vitrage: the comment picks the glass and its position (« custode AVD », « costode avant droit », « vitre descendante AVG »…, Fabian 2026-12-22).
+  // Only what the text clearly says is ticked; nothing is unticked, and a choice made by hand stays until the text says otherwise.
+  function glassFromComment() {
+    if (chosenService() !== "pare-brise") return;
+    const text = field("notes").value;
+    // Only Custode or Vitre is ticked from the text, never Pare-brise (Fabian 2026-12-22): « pare-brise » in a remark changes nothing.
+    const kind = D.glassInText(text);
+    if (kind && kind !== "pare-brise" && kind !== chosenGlass()) { $("#glass-" + kind).checked = true; syncGlassRow(); }
+    if (!D.GLASS_KINDS.find((k) => k.id === chosenGlass())?.sided) return;
+    const plate = field("plaque").value;
+    const allowed = D.glassSidesFor({ vitre: chosenGlass(), modele: selectedFleetModel().modele }, plate ? knownOf(plate) : null);
+    const side = D.sideInText(text, allowed);
+    if (side && side !== chosenSide() && allowed.some((x) => x.id === side)) $("#side-" + side).checked = true;
+  }
   $("#form").addEventListener("input", (e) => {
+    if (e.target.id === "f-notes") glassFromComment();
     if (e.target.id !== "f-plaque") return renderFormSide();
     const vehicle = knownWhileTyping(e.target);
     if (!vehicle) return;
