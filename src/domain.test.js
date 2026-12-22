@@ -1127,6 +1127,10 @@ test("vitrage : le commentaire tapé à la main est compris malgré les fautes e
   assert.equal(D.sideInText("vitre arr gauche"), "arriere-gauche");
   assert.equal(D.sideInText("vitre conducteur avant"), "avant-gauche");
   assert.equal(D.glassInText("parbrise fissuré"), "pare-brise");
+  for (const text of ["vitre descendante avant gauche", "vitre desc AVG", "vite descendente av g", "descendante AVG"]) {
+    assert.equal(D.glassInText(text), "vitre", text);
+    assert.equal(D.sideInText(text), "avant-gauche", text);
+  }
   assert.equal(D.glassInText("Clés à l'accueil"), "");
   assert.equal(D.sideInText("passage le matin, on arrive à 9h"), "");
   assert.equal(D.glassInText("lève-vitre avant droit"), "", "un lève-vitre n'est pas une vitre");

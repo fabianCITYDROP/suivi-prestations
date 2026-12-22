@@ -185,7 +185,7 @@
     if (words.some((w) => w.startsWith("custod") || looksLike(w, ["custode", "custodes"]))) return "custode";
     const joined = t.replace(/[^a-z]+/g, "");
     if (/pa(r|rr)e?br[iy][sz]/.test(joined) || words.some((w) => looksLike(w, ["parebrise", "parbrise"]))) return "pare-brise";
-    if (/vitrage/.test(t) || words.some((w) => /^vit+res?$/.test(w) || looksLike(w, ["vitre", "vitres", "glace", "glaces", "fenetre", "laterale", "lateral"]))) return "vitre";
+    if (/vitrage/.test(t) || words.some((w) => /^vit+res?$/.test(w) || /^desc/.test(w) || looksLike(w, ["vitre", "vitres", "glace", "glaces", "fenetre", "laterale", "lateral", "descendante"]))) return "vitre";
     return "";
   }
   const FRONT_WORDS = ["avant", "avt", "av"];
