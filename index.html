@@ -2818,6 +2818,22 @@ main > section.view-enter { animation: view-enter 240ms var(--ease-out); }
   #login.login-out { transition: none; }
   .login-btn:active, .more-row:active, body:not(.presta-mode) nav.tabs > button:active, body:not(.presta-mode) .nav-more > summary:active, body:not(.presta-mode) .nav-new:active { transform: none; }
 }
+
+/* « Contrôles hayon » : onglet dans la barre du haut sur ordinateur (après Historique), reste sous « Plus » sur téléphone (2026-12-22). */
+@media (min-width: 721px) { body:not(.presta-mode) #navMore .menu-phone { display: none; } }
+@media (max-width: 720px) { nav.tabs > .tab-desk { display: none !important; } }
+@media (min-width: 721px) { body:not(.presta-mode) nav.tabs > button, body:not(.presta-mode) .nav-more > summary { white-space: nowrap; flex-shrink: 0; } }
+/* Écran d'ordinateur étroit : la barre garde tout sur une ligne. Synchronisé = rien à dire (comme sur téléphone), puis icônes seules pour les onglets. */
+@media (min-width: 721px) and (max-width: 1439px) { body:not(.presta-mode) .sync:not(.off) { display: none; } }
+@media (min-width: 721px) and (max-width: 1199px) {
+  body:not(.presta-mode) nav.tabs > button:not(.nav-new) > span:not(.tab-badge), body:not(.presta-mode) .nav-more > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  body:not(.presta-mode) nav.tabs > button:not(.nav-new), body:not(.presta-mode) .nav-more > summary { padding: 0 11px; }
+  body:not(.presta-mode) nav.tabs > button:not(.nav-new) > .icon, body:not(.presta-mode) .nav-more > summary > .icon:first-child { width: 19px; height: 19px; }
+}
+@media (min-width: 721px) and (max-width: 899px) {
+  body:not(.presta-mode) .nav-new { padding: 0 11px; }
+  body:not(.presta-mode) .nav-new > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 /* ----- Tailles resserrées (21/11/2026) -----
    Fabian trouvait tout trop gros (icônes, cartes, titres) : référence = l'App Store de l'iPhone,
    texte de 15 à 17 px, icônes de ligne de 28 à 40 px, cartes compactes. Ajouté en dernier par build.js :
@@ -3106,13 +3122,14 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
   <div class="wrap">
     <div class="brand"><svg class="brand-logo" aria-hidden="true" viewBox="0 0 512 512"><defs><linearGradient id="hbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22B5F2"/><stop offset=".55" stop-color="#009FE3"/><stop offset="1" stop-color="#0079BF"/></linearGradient><radialGradient id="hglow" cx=".3" cy=".18" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="hbody" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E4EEF5"/><stop offset=".25" stop-color="#FFFFFF"/><stop offset=".75" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D5E3EE"/></linearGradient><linearGradient id="hbox" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E3EDF4"/></linearGradient><linearGradient id="hglass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E3553"/><stop offset="1" stop-color="#1F6E99"/></linearGradient><linearGradient id="hpin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD84D"/><stop offset="1" stop-color="#F7A600"/></linearGradient><filter id="hsh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#00335A" flood-opacity=".35"/></filter><clipPath id="hws"><path d="M160 262 Q256 252 352 262 L368 318 Q256 326 144 318 Z"/></clipPath></defs><rect width="512" height="512" rx="112" fill="url(#hbg)"/><rect width="512" height="512" rx="112" fill="url(#hglow)"/><ellipse cx="256" cy="436" rx="178" ry="16" fill="#003B66" opacity=".28"/><g filter="url(#hsh)"><rect x="140" y="384" width="48" height="46" rx="12" fill="#0B2235"/><rect x="324" y="384" width="48" height="46" rx="12" fill="#0B2235"/><rect x="96" y="270" width="26" height="40" rx="9" fill="#12324D"/><rect x="390" y="270" width="26" height="40" rx="9" fill="#12324D"/><path d="M116 286 H132 M380 286 H396" stroke="#12324D" stroke-width="7" stroke-linecap="round"/><path d="M132 252 Q132 240 146 240 H366 Q380 240 380 252 L388 380 Q388 394 374 394 H138 Q124 394 124 380 Z" fill="url(#hbody)"/><rect x="108" y="96" width="296" height="156" rx="20" fill="url(#hbox)"/><rect x="108" y="96" width="296" height="156" rx="20" fill="url(#hbody)" opacity=".55"/><rect x="118" y="102" width="276" height="8" rx="4" fill="#fff"/><rect x="108" y="232" width="296" height="20" rx="0" fill="#C9DAE6"/><rect x="132" y="150" width="248" height="10" rx="5" fill="#FFC21A"/><path d="M160 262 Q256 252 352 262 L368 318 Q256 326 144 318 Z" fill="url(#hglass)" stroke="#0B2235" stroke-width="6" stroke-linejoin="round"/><g clip-path="url(#hws)"><path d="M196 250 L236 250 L196 330 L156 330 Z" fill="#fff" opacity=".42"/><path d="M248 250 L262 250 L222 330 L208 330 Z" fill="#fff" opacity=".28"/></g><path d="M196 314 L250 309 M272 314 L326 309" stroke="#0B2235" stroke-width="6" stroke-linecap="round"/><rect x="142" y="336" width="46" height="20" rx="8" fill="#FFF4CF" stroke="#0B2235" stroke-width="5"/><rect x="324" y="336" width="46" height="20" rx="8" fill="#FFF4CF" stroke="#0B2235" stroke-width="5"/><rect x="206" y="334" width="100" height="26" rx="9" fill="#12324D"/><path d="M220 343 H292 M220 351 H292" stroke="#2E5A7A" stroke-width="4" stroke-linecap="round"/><rect x="116" y="368" width="280" height="24" rx="11" fill="#12324D"/></g><g filter="url(#hsh)"><path d="M392 238 L339.2 167.6 A66 66 0 1 1 444.8 167.6 Z" fill="url(#hpin)" stroke="#fff" stroke-width="12" stroke-linejoin="round"/><path d="M362 130 L384 152 L424 108" fill="none" stroke="#0A3D62" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M88 84 l7 19 19 7 -19 7 -7 19 -7 -19 -19 -7 19 -7 Z" fill="#fff" opacity=".9"/><path d="M92 196 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4 Z" fill="#fff" opacity=".7"/></svg><span class="brand-word"><b>City-Drop</b><i>×</i><em>Presta</em></span></div>
     <nav class="tabs" aria-label="Menu">
-      <button type="button" data-view="planning"><svg class="icon"><use href="#i-cal"/></svg><span>Planning</span></button>
-      <button type="button" data-view="retours"><svg class="icon"><use href="#i-bell"/></svg><span>Retours</span><span class="tab-badge" id="retoursBadge" hidden></span></button>
-      <button type="button" data-view="historique"><svg class="icon"><use href="#i-list"/></svg><span>Historique</span></button>
+      <button type="button" data-view="planning" title="Planning"><svg class="icon"><use href="#i-cal"/></svg><span>Planning</span></button>
+      <button type="button" data-view="retours" title="Retours"><svg class="icon"><use href="#i-bell"/></svg><span>Retours</span><span class="tab-badge" id="retoursBadge" hidden></span></button>
+      <button type="button" data-view="historique" title="Historique"><svg class="icon"><use href="#i-list"/></svg><span>Historique</span></button>
+      <button type="button" class="tab-desk" data-view="hayon" title="Contrôles hayon"><svg class="icon"><use href="#i-truck"/></svg><span>Contrôles hayon</span><span class="tab-badge" id="hayonTabBadge" hidden></span></button>
       <details class="nav-more" id="navMore">
         <summary><svg class="icon"><use href="#i-dots"/></svg><span id="navMoreLabel">Plus</span><svg class="icon chev"><use href="#i-chev-d"/></svg></summary>
         <div class="nav-menu">
-          <button type="button" data-view="hayon"><span class="more-art" aria-hidden="true"><svg class="icon"><use href="#i-truck"/></svg></span><span class="menu-label">Contrôles hayon</span><span class="menu-badge" id="hayonBadge" hidden></span></button>
+          <button type="button" class="menu-phone" data-view="hayon"><span class="more-art" aria-hidden="true"><svg class="icon"><use href="#i-truck"/></svg></span><span class="menu-label">Contrôles hayon</span><span class="menu-badge" id="hayonBadge" hidden></span></button>
           <button type="button" data-view="bilan"><span class="more-art" aria-hidden="true"><svg class="icon"><use href="#i-chart"/></svg></span><span class="menu-label">Bilan du mois</span></button>
           <button type="button" data-view="verif"><span class="more-art" aria-hidden="true"><svg class="icon"><use href="#i-doc-search"/></svg></span><span class="menu-label">Vérification</span></button>
           <button type="button" data-view="photos"><span class="more-art" aria-hidden="true"><svg class="icon"><use href="#i-image"/></svg></span><span class="menu-label">Photos</span></button>
@@ -3120,7 +3137,7 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
           <button type="button" data-view="reglages"><span class="more-art" aria-hidden="true"><svg class="icon"><use href="#i-settings"/></svg></span><span class="menu-label">Réglages</span></button>
         </div>
       </details>
-      <button type="button" class="primary nav-new" id="newOnDay"><svg class="icon"><use href="#i-plus"/></svg><span>Nouvelle demande</span></button>
+      <button type="button" class="primary nav-new" id="newOnDay" title="Nouvelle demande"><svg class="icon"><use href="#i-plus"/></svg><span>Nouvelle demande</span></button>
     </nav>
     <div class="sync off" id="sync">Connexion…</div>
     <button type="button" class="theme-btn" id="themeBtn" aria-label="Passer en mode sombre"><svg class="icon t-moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="icon t-sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
@@ -7652,7 +7669,9 @@ function page(texte) {
   // Rare pages live under « Plus »: its label names the open page so the menu never hides where you are.
   function markCurrentNav(view) {
     navButtons().forEach((b) => b.toggleAttribute("aria-current", b.dataset.view === view));
-    const inMore = $(`#navMore [data-view="${view}"]`);
+    // « Contrôles hayon » is a tab of its own on a computer (2026-12-22, Fabian) and stays under « Plus » on a phone.
+    let inMore = $(`#navMore [data-view="${view}"]`);
+    if (inMore && inMore.classList.contains("menu-phone") && !matchMedia("(max-width: 720px)").matches) inMore = null;
     $("#navMoreLabel").textContent = inMore ? (inMore.querySelector(".menu-label") || inMore).textContent.trim() : "Plus";
     $("#navMore").classList.toggle("current", !!inMore);
     $("#navMore").open = false;
@@ -7681,6 +7700,7 @@ function page(texte) {
     teamSheet.close(); show(row.dataset.moreView);
   });
   navButtons().forEach((tab) => tab.addEventListener("click", () => show(tab.dataset.view)));
+  matchMedia("(max-width: 720px)").addEventListener("change", () => markCurrentNav(baseView));
   document.addEventListener("click", (e) => { if (!e.target.closest("#navMore")) $("#navMore").open = false; });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#navMore").open) { $("#navMore").open = false; $("#navMore summary").focus(); } });
   window.addEventListener("hashchange", () => show(location.hash.slice(1)));
@@ -10061,7 +10081,7 @@ function page(texte) {
     // Inactifs dans Metabase (sortis de la flotte) : plus suivis, juste listés à part pour pouvoir les retirer.
     const rows = all.filter((r) => !r.horsFlotte), gone = all.filter((r) => r.horsFlotte);
     const urgent = rows.filter((r) => !r.booked && ["depasse", "urgent"].includes(r.level)).length;
-    $("#hayonBadge").hidden = !urgent; $("#hayonBadge").textContent = urgent;
+    ["#hayonBadge", "#hayonTabBadge"].forEach((id) => { $(id).hidden = !urgent; $(id).textContent = urgent; });
     $("#hyKicker").textContent = rows.length ? `${plural(rows.length, "véhicule")} · DHOLLIANDA` : "DHOLLIANDA · tous les 180 jours";
     $("#hy-paste-open").hidden = !state.canWrite || !rows.length;
     $("#hy-export-open").hidden = !rows.length || !self.HayonExcel;

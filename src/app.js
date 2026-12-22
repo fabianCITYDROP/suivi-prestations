@@ -690,7 +690,9 @@
   // Rare pages live under « Plus »: its label names the open page so the menu never hides where you are.
   function markCurrentNav(view) {
     navButtons().forEach((b) => b.toggleAttribute("aria-current", b.dataset.view === view));
-    const inMore = $(`#navMore [data-view="${view}"]`);
+    // « Contrôles hayon » is a tab of its own on a computer (2026-12-22, Fabian) and stays under « Plus » on a phone.
+    let inMore = $(`#navMore [data-view="${view}"]`);
+    if (inMore && inMore.classList.contains("menu-phone") && !matchMedia("(max-width: 720px)").matches) inMore = null;
     $("#navMoreLabel").textContent = inMore ? (inMore.querySelector(".menu-label") || inMore).textContent.trim() : "Plus";
     $("#navMore").classList.toggle("current", !!inMore);
     $("#navMore").open = false;
@@ -719,6 +721,7 @@
     teamSheet.close(); show(row.dataset.moreView);
   });
   navButtons().forEach((tab) => tab.addEventListener("click", () => show(tab.dataset.view)));
+  matchMedia("(max-width: 720px)").addEventListener("change", () => markCurrentNav(baseView));
   document.addEventListener("click", (e) => { if (!e.target.closest("#navMore")) $("#navMore").open = false; });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#navMore").open) { $("#navMore").open = false; $("#navMore summary").focus(); } });
   window.addEventListener("hashchange", () => show(location.hash.slice(1)));
@@ -3099,7 +3102,7 @@
     // Inactifs dans Metabase (sortis de la flotte) : plus suivis, juste listés à part pour pouvoir les retirer.
     const rows = all.filter((r) => !r.horsFlotte), gone = all.filter((r) => r.horsFlotte);
     const urgent = rows.filter((r) => !r.booked && ["depasse", "urgent"].includes(r.level)).length;
-    $("#hayonBadge").hidden = !urgent; $("#hayonBadge").textContent = urgent;
+    ["#hayonBadge", "#hayonTabBadge"].forEach((id) => { $(id).hidden = !urgent; $(id).textContent = urgent; });
     $("#hyKicker").textContent = rows.length ? `${plural(rows.length, "véhicule")} · DHOLLIANDA` : "DHOLLIANDA · tous les 180 jours";
     $("#hy-paste-open").hidden = !state.canWrite || !rows.length;
     $("#hy-export-open").hidden = !rows.length || !self.HayonExcel;
