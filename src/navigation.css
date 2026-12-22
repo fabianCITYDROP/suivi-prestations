@@ -145,3 +145,19 @@ main > section.view-enter { animation: view-enter 240ms var(--ease-out); }
   #login.login-out { transition: none; }
   .login-btn:active, .more-row:active, body:not(.presta-mode) nav.tabs > button:active, body:not(.presta-mode) .nav-more > summary:active, body:not(.presta-mode) .nav-new:active { transform: none; }
 }
+
+/* « Contrôles hayon » : onglet dans la barre du haut sur ordinateur (après Historique), reste sous « Plus » sur téléphone (2026-12-22). */
+@media (min-width: 721px) { body:not(.presta-mode) #navMore .menu-phone { display: none; } }
+@media (max-width: 720px) { nav.tabs > .tab-desk { display: none !important; } }
+@media (min-width: 721px) { body:not(.presta-mode) nav.tabs > button, body:not(.presta-mode) .nav-more > summary { white-space: nowrap; flex-shrink: 0; } }
+/* Écran d'ordinateur étroit : la barre garde tout sur une ligne. Synchronisé = rien à dire (comme sur téléphone), puis icônes seules pour les onglets. */
+@media (min-width: 721px) and (max-width: 1439px) { body:not(.presta-mode) .sync:not(.off) { display: none; } }
+@media (min-width: 721px) and (max-width: 1199px) {
+  body:not(.presta-mode) nav.tabs > button:not(.nav-new) > span:not(.tab-badge), body:not(.presta-mode) .nav-more > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  body:not(.presta-mode) nav.tabs > button:not(.nav-new), body:not(.presta-mode) .nav-more > summary { padding: 0 11px; }
+  body:not(.presta-mode) nav.tabs > button:not(.nav-new) > .icon, body:not(.presta-mode) .nav-more > summary > .icon:first-child { width: 19px; height: 19px; }
+}
+@media (min-width: 721px) and (max-width: 899px) {
+  body:not(.presta-mode) .nav-new { padding: 0 11px; }
+  body:not(.presta-mode) .nav-new > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
