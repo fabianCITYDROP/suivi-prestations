@@ -1515,7 +1515,21 @@
     input.dataset.filledKey = key;
     return vehicle;
   }
+  // Vitrage: the comment picks the glass and its position (« custode AVD », « costode avant droit »…, Fabian 2026-12-22).
+  // Only what the text clearly says is ticked; nothing is unticked, and a choice made by hand stays until the text says otherwise.
+  function glassFromComment() {
+    if (chosenService() !== "pare-brise") return;
+    const text = field("notes").value;
+    const kind = D.glassInText(text);
+    if (kind && kind !== chosenGlass()) { $("#glass-" + kind).checked = true; syncGlassRow(); }
+    if (!D.GLASS_KINDS.find((k) => k.id === chosenGlass())?.sided) return;
+    const plate = field("plaque").value;
+    const allowed = D.glassSidesFor({ vitre: chosenGlass(), modele: selectedFleetModel().modele }, plate ? knownOf(plate) : null);
+    const side = D.sideInText(text, allowed);
+    if (side && side !== chosenSide() && allowed.some((x) => x.id === side)) $("#side-" + side).checked = true;
+  }
   $("#form").addEventListener("input", (e) => {
+    if (e.target.id === "f-notes") glassFromComment();
     if (e.target.id !== "f-plaque") return renderFormSide();
     const vehicle = knownWhileTyping(e.target);
     if (!vehicle) return;

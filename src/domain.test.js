@@ -1116,6 +1116,25 @@ test("custode : avant seulement sur un utilitaire, les quatre sur un minibus ou 
   assert.equal(ids({ service: "pare-brise", vitre: "vitre", modele: "Opel Movano 2023" }).length, 4, "une vitre peut être à l'arrière");
 });
 
+test("vitrage : le commentaire tapé à la main est compris malgré les fautes et les abréviations", () => {
+  const vans = D.GLASS_SIDES.filter((x) => x.id.startsWith("avant"));
+  for (const text of ["custode avant droite", "custode AVD", "custode avd", "costode av d", "cutsode av.d", "custde avt droit", "Custode Av Dte", "custod avant droiet"]) {
+    assert.equal(D.glassInText(text), "custode", text);
+    assert.equal(D.sideInText(text), "avant-droite", text);
+  }
+  assert.equal(D.sideInText("custode droite", vans), "avant-droite", "sur un utilitaire la custode est forcément à l'avant");
+  assert.equal(D.sideInText("custode droite"), "", "sur un minibus il faut savoir avant ou arrière");
+  assert.equal(D.sideInText("vitre arr gauche"), "arriere-gauche");
+  assert.equal(D.sideInText("vitre conducteur avant"), "avant-gauche");
+  assert.equal(D.glassInText("parbrise fissuré"), "pare-brise");
+  assert.equal(D.glassInText("Clés à l'accueil"), "");
+  assert.equal(D.sideInText("passage le matin, on arrive à 9h"), "");
+  assert.equal(D.glassInText("lève-vitre avant droit"), "", "un lève-vitre n'est pas une vitre");
+});
+test("vitrage : un mail sans position dans la tâche la prend dans son commentaire", () => {
+  assert.equal(D.jobLabel({ service: "pare-brise", source: "mail", tache: "Remplacement custode", notes: "custode AVD cassée" }), "Custode avant droite");
+});
+
 test("awaitsTeam: no « Accepter » while City Drop has not answered the provider's proposal", () => {
   const d = { id: "a", statut: "envoyee", date: "2026-12-23" };
   assert.equal(D.awaitsTeam(d), false);
