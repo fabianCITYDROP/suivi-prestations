@@ -1125,3 +1125,10 @@ test("awaitsTeam: no « Accepter » while City Drop has not answered the provide
   assert.equal(D.awaitsTeam({ ...d, statut: "confirmee", retour: { etat: "autre-date", date: "2026-12-24", vu: true } }), false);
   assert.equal(D.awaitsTeam({ ...d, retour: { etat: "confirme" } }), false);
 });
+
+test("requestPhotos: only well-formed entries of the request, none on an old request", () => {
+  assert.deepEqual(D.requestPhotos({}), []);
+  assert.deepEqual(D.requestPhotos(null), []);
+  assert.deepEqual(D.requestPhotos({ photos: [{ key: "req_A_1", thumb: "t" }, null, { thumb: "x" }, { key: "" }] }), [{ key: "req_A_1", thumb: "t" }]);
+  assert.equal(D.MAX_REQUEST_PHOTOS, 3);
+});

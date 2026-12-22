@@ -144,12 +144,12 @@
     const groups = [];
     entries.forEach((entry, i) => {
       let group = groups.find((g) => g.label === entry.plate);
-      if (!group) groups.push((group = { label: entry.plate, items: [] }));
+      if (!group) groups.push((group = { label: entry.plate, title: entry.title || "Pare-brise · " + entry.plate, items: [] }));
       group.items.push(images[i]);
     });
     // WhatsApp shrinks a pasted image to its long side (about 1600 px, 4096 px in HD), so a near-square
     // sheet gives each photo the most pixels: about √n photos per row instead of one long strip.
-    const sheetGroups = groups.map((g) => ({ label: g.label, ratios: g.items.map((img) => img.naturalWidth / img.naturalHeight) }));
+    const sheetGroups = groups.map((g) => ({ label: g.title, ratios: g.items.map((img) => img.naturalWidth / img.naturalHeight) }));
     const layout = D.photoSheetLayout(sheetGroups, D.squareSheetOptions(sheetGroups, { width: 2048, pad: 20, gap: 12, header: 72 }));
     const canvas = document.createElement("canvas");
     canvas.width = layout.width; canvas.height = layout.height;
@@ -160,7 +160,7 @@
       ctx.fillStyle = "#0f6f8f"; roundRect(ctx, h.x, h.y, h.width, h.height, 16); ctx.fill();
       ctx.fillStyle = "#ffffff"; ctx.textBaseline = "middle";
       ctx.font = "700 38px 'IBM Plex Sans', sans-serif";
-      ctx.fillText("Pare-brise · " + h.label, h.x + 24, h.y + h.height / 2);
+      ctx.fillText(h.label, h.x + 24, h.y + h.height / 2);
     });
     layout.tiles.forEach((t) => {
       ctx.save(); roundRect(ctx, t.x, t.y, t.width, t.height, 14); ctx.clip();
@@ -176,8 +176,12 @@
   }
 
   // Photos of every distinct model among the given vehicles, captioned with the model.
-  const photoEntries = (vehicles) => D.uniqueModels(vehicles).flatMap((v) =>
-    modelPhotos(v).map((p) => ({ key: p.key, plate: D.fleetLabel(v), label: "" })));
+  // Then each vehicle's own request photos, captioned with its plate.
+  const photoEntries = (vehicles) => [
+    ...D.uniqueModels(vehicles.filter(D.isWindshield)).flatMap((v) =>
+      modelPhotos(v).map((p) => ({ key: p.key, plate: D.fleetLabel(v), title: "Pare-brise · " + D.fleetLabel(v), thumb: p.thumb, label: "" }))),
+    ...vehicles.flatMap((v) => D.requestPhotos(v).map((p) => ({ key: p.key, plate: v.plaque, title: `${v.plaque} · ${D.jobLabel(v)}`, thumb: p.thumb, label: "" }))),
+  ];
 
   // Must start synchronously from the click: ClipboardItem accepts a promise so the gesture is kept.
   async function copyImage(makePng, fallbackName, makeJpeg) {
@@ -290,7 +294,7 @@
     return `<div class="share">${message}<div class="actions">${copy}${photos}</div>${photoHelp}</div>`;
   }
   function photoMini(entry) {
-    const thumb = (vehicleOf(entry.plate)?.photos || []).find((p) => p.key === entry.key)?.thumb;
+    const thumb = entry.thumb || (vehicleOf(entry.plate)?.photos || []).find((p) => p.key === entry.key)?.thumb;
     return `<figure><img src="${safeImageSrc(thumb)}" data-zoom="${esc(entry.key)}" alt="Pare-brise ${esc(entry.plate)}"><figcaption>${esc(entry.plate)}</figcaption></figure>`;
   }
   // Each photo as its own full-size file: dropped together into WhatsApp they arrive as separate, sharp images.
@@ -313,7 +317,7 @@
     if ((el = target("[data-save-sheet]"))) { saveBlob(buildPhotoSheet(photoEntries(shareRegistry.get(el.dataset.saveSheet) || []), "image/jpeg"), sheetName()); return; }
     if ((el = target("[data-copy-photo]"))) { const key = el.dataset.copyPhoto; copyImage(() => singlePhotoPng(key), el.dataset.name, () => singlePhotoJpeg(key)); return; }
     if ((el = target("[data-save-photo]"))) { saveBlob(singlePhotoJpeg(el.dataset.savePhoto), el.dataset.name); return; }
-    if ((el = target("[data-zoom]"))) { const all = [...(el.parentElement?.querySelectorAll("[data-zoom]") || [])]; const list = all.length ? all : [el];
+    if ((el = target("[data-zoom]"))) { const all = [...((el.closest("[data-zoom-set]") || el.parentElement)?.querySelectorAll("[data-zoom]") || [])]; const list = all.length ? all : [el];
       viewer.open(list.map((x) => ({ key: x.dataset.zoom, thumb: x.getAttribute("src") || "" })), Math.max(0, list.indexOf(el))); }
     if ((el = target("[data-proof]"))) { // several photos of one report: swipe from one to the next
       const keys = (el.dataset.proofSet || el.dataset.proof).split(",").filter(Boolean);
@@ -982,20 +986,70 @@
         ${line("Note", esc(d.notes || ""))}
         ${line("Prix", price)}
       </dl>
-      ${photos.length ? `<div class="plan-photos">${photos.map((ph) => `<img src="${safeImageSrc(ph.thumb)}" data-zoom="${esc(ph.key)}" alt="Pare-brise ${esc(d.plaque)}">`).join("")}</div>` : ""}
+      ${ficheRequestPhotos(d, photos)}
       ${steps}
       <div class="plan-fiche-actions">
         <button type="button" class="primary plan-cta" data-plan-edit="${esc(d.id)}">${icon("list")}${state.canWrite ? "Modifier la demande" : "Voir la demande complète"}</button>
         <button type="button" class="plan-soft" data-pf-history="${esc(d.plaque)}">Historique de la plaque</button>
       </div>`;
   }
+  // Photos on the card: the model's windshield photos, then this request's own (up to 3, added any time, even once sent).
+  let reqPhotoFor = "", reqPhotoBusy = "", reqPhotoArmed = "";
+  function ficheRequestPhotos(d, modelOnes) {
+    const own = D.requestPhotos(d);
+    const canAdd = state.canWrite && own.length < D.MAX_REQUEST_PHOTOS;
+    if (!modelOnes.length && !own.length && !canAdd) return "";
+    const busy = reqPhotoBusy === d.id;
+    const tiles = modelOnes.map((ph) => `<span class="plan-ph"><img src="${safeImageSrc(ph.thumb)}" data-zoom="${esc(ph.key)}" alt="Pare-brise du modèle"></span>`).join("")
+      + own.map((ph, i) => `<span class="plan-ph"><img src="${safeImageSrc(ph.thumb)}" data-zoom="${esc(ph.key)}" alt="Photo ${i + 1} de ${esc(d.plaque)}">${state.canWrite ? `<button type="button" class="sheet-ph-x${reqPhotoArmed === ph.key ? " armed" : ""}" data-req-photo-remove="${esc(ph.key)}" aria-label="Retirer la photo ${i + 1}">${icon("x")}</button>` : ""}</span>`).join("")
+      + (busy ? `<span class="plan-ph-add busy"><span class="spinner" aria-hidden="true"></span></span>`
+        : canAdd ? `<button type="button" class="plan-ph-add" data-req-photo-add="${esc(d.id)}" aria-label="Ajouter une photo">${icon("camera")}<span>Ajouter</span></button>` : "");
+    const hint = modelOnes.length && own.length ? "Pare-brise du modèle, puis photos de cette demande" : modelOnes.length ? "Pare-brise du modèle" : "";
+    return `<section><p class="sheet-label">Photos${own.length ? ` · ${own.length} sur ${D.MAX_REQUEST_PHOTOS}` : ""}</p>
+      <div class="plan-photos" data-zoom-set>${tiles}</div>${hint ? `<p class="plan-ph-hint">${hint}</p>` : ""}</section>`;
+  }
+  document.addEventListener("click", async (e) => {
+    const add = e.target.closest(".plan-sheet [data-req-photo-add]");
+    if (add) { if (!requireStore()) return; reqPhotoFor = add.dataset.reqPhotoAdd; $("#reqPhotoInput").click(); return; }
+    const rm = e.target.closest(".plan-sheet [data-req-photo-remove]");
+    if (!rm) return;
+    const key = rm.dataset.reqPhotoRemove;
+    // Two taps, like the sign-out button: a photo is not lost by a slip of the finger.
+    if (reqPhotoArmed !== key) { reqPhotoArmed = key; refreshPlanSheet(); toast("Touche encore la croix pour retirer la photo"); setTimeout(() => { if (reqPhotoArmed === key) { reqPhotoArmed = ""; refreshPlanSheet(); } }, 4000); return; }
+    reqPhotoArmed = "";
+    const d = demandeById(planSheet.id);
+    if (!d || !requireStore()) return;
+    try { await state.store.removeRequestPhoto(d, key); toast("Photo retirée"); }
+    catch (err) { reportWriteError(err); }
+    refreshPlanSheet();
+  });
+  $("#reqPhotoInput").addEventListener("change", async (e) => {
+    const files = [...e.target.files]; e.target.value = "";
+    const id = reqPhotoFor; reqPhotoFor = "";
+    if (!id || !files.length || !requireStore()) return;
+    reqPhotoBusy = id; refreshPlanSheet();
+    let added = 0;
+    try {
+      for (const file of files) {
+        const d = demandeById(id); // re-read: the listener updates the list between two uploads
+        if (!d) break;
+        if (D.requestPhotos(d).length >= D.MAX_REQUEST_PHOTOS) { toast(`${D.MAX_REQUEST_PHOTOS} photos au maximum par demande`); break; }
+        let image;
+        try { image = await prepareImage(file, { light: true }); } catch { toast("Cette image n'a pas pu être lue"); continue; }
+        await state.store.addRequestPhoto(d, image);
+        added++;
+      }
+    } catch (err) { reportWriteError(err); }
+    finally { reqPhotoBusy = ""; refreshPlanSheet(); }
+    if (added) toast(`${plural(added, "photo")} ajoutée${added > 1 ? "s" : ""} à ${demandeById(id)?.plaque || "la demande"}`);
+  });
   // The day's WhatsApp list, then « mark them as sent » once it has gone out.
   function sendBody() {
     const active = D.vehiclesOnDay(state.demandes, state.day, state.providerFilter);
     if (!active.length) return `<p class="sheet-sub">Rien à envoyer pour ce jour.</p>`;
     const toSend = active.filter((d) => d.statut === "a_envoyer");
     return `<p class="sheet-sub">${plural(active.length, "véhicule")} sur ${plural(new Set(active.map((d) => d.site)).size, "site")}${state.providerFilter ? ` pour ${esc(state.providerFilter)}` : ""}, en un seul message WhatsApp.</p>
-      <div id="dayShare" class="plan-share">${shareBlock({ text: D.dayListMessage(state.demandes, { date: state.day, provider: state.providerFilter, sites: state.sites }) + appLink(state.providerFilter || defaultProvider()), vehicles: active.filter(D.isWindshield), folded: true })}</div>
+      <div id="dayShare" class="plan-share">${shareBlock({ text: D.dayListMessage(state.demandes, { date: state.day, provider: state.providerFilter, sites: state.sites }) + appLink(state.providerFilter || defaultProvider()), vehicles: active.filter((d) => D.isWindshield(d) || D.requestPhotos(d).length), folded: true })}</div>
       ${state.canWrite && toSend.length ? `<section class="plan-box mid"><p class="plan-box-text">Message envoyé ?<small>${plural(toSend.length, "véhicule")} encore « À envoyer ».</small></p>
         <div class="plan-box-actions"><button type="button" data-plan-mark-sent>${icon("check")}Passer en « Envoyée »</button></div></section>` : ""}`;
   }
