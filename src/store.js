@@ -146,6 +146,7 @@
         ...(previous?.retour ? { retour: previous.retour } : {}), // the provider's answer survives an edit by the team
         ...(previous?.source === "mail" ? D.mailMarkers(previous) : {}), // an imported request stays cancellable by a later mail
         ...(previous?.notifie ? { notifie: previous.notifie } : {}), // what the alerts already announced: never twice
+        ...(D.requestPhotos(previous).length ? { photos: D.requestPhotos(previous) } : {}), // photos added on the request's card
         ...D.statusTimestamps(previous, fields.statut, now),
         createdAt: previous?.createdAt || now,
         updatedAt: now,
@@ -215,7 +216,11 @@
       const limit = new Date(Date.now() - TRASH_DAYS * 86400000 - 3600000); // one hour of margin for the device's clock
       const expired = await db.collection("corbeille").where("supprimeLe", "<", limit).get().catch(() => null);
       if (!expired) return 0;
-      const done = await Promise.all(expired.docs.map((doc) => doc.ref.delete().then(() => 1, () => 0)));
+      const done = await Promise.all(expired.docs.map((doc) => doc.ref.delete().then(() => {
+        // The request's own photos go with it (they could only come back with the request).
+        D.requestPhotos(doc.data().demande).forEach((p) => db.doc("photos/" + p.key).delete().catch(() => {}));
+        return 1;
+      }, () => 0)));
       return done.reduce((a, b) => a + b, 0);
     }
 
@@ -513,6 +518,30 @@
       photoCache.delete(key);
     }
 
+    // A photo of one request: full image in photos/<key>, small version listed on the request (3 at most).
+    async function addRequestPhoto(demande, { full, thumb }) {
+      const photos = D.requestPhotos(demande);
+      if (photos.length >= D.MAX_REQUEST_PHOTOS) throw { code: "too_many_request_photos" };
+      const key = `req_${D.plateKey(demande.plaque)}_${Date.now().toString(36)}`;
+      await db.doc("photos/" + key).set({ demandeId: demande.id, plaque: demande.plaque || "", data: full });
+      photoCache.set(key, full);
+      const now = new Date().toISOString();
+      const list = [...photos, { key, thumb, addedAt: now }];
+      await writeWithHistory(demandeRef(demande.id), "update", { photos: list, updatedAt: now },
+        historyEntry(demande, "modification", [{ champ: "photos", avant: photos.length, apres: list.length }]));
+      changed();
+    }
+    async function removeRequestPhoto(demande, key) {
+      const photos = D.requestPhotos(demande);
+      const list = photos.filter((p) => p.key !== key);
+      const now = new Date().toISOString();
+      await writeWithHistory(demandeRef(demande.id), "update", { photos: list, updatedAt: now },
+        historyEntry(demande, "modification", [{ champ: "photos", avant: photos.length, apres: list.length }]));
+      await db.doc("photos/" + key).delete().catch(() => {});
+      photoCache.delete(key);
+      changed();
+    }
+
     async function loadPhoto(key) {
       if (!photoCache.has(key)) {
         const snap = await db.doc("photos/" + key).get();
@@ -521,7 +550,7 @@
       return photoCache.get(key);
     }
 
-    return { onChange, getAlertSettings, saveAlertSettings, saveDevice, loadDemandesBetween, loadDemandesOfPlate, olderOnDemand: () => !!demandesFeed && !demandesFeed.everything, loadHistory, reportProblem, reportField, updateField, deleteProblem, purgeReportPhotos, markProblemHandled, validateWash, saveHayons, deleteHayon, retireHayon, restoreHayon, markHayonNotDone, subscribeProvider, loadProviderMonth, getProvider, answer, undoDone, loadProof, applyAnswer, markAnswerSeen, markAnswerUnseen, completeDemande, acceptProposedDate, saveProvider, saveAccount, deleteAccount, getAccount, linkRequests, subscribe, saveDemande, setStatus, deleteDemande, loadTrash, restoreDemandes, purgeTrash, saveSettings, saveGarages, saveVehicle, updateVehicleModel, addPhoto, removePhoto, addModelPhoto, removeModelPhoto, loadPhoto, cachedPhoto: (k) => photoCache.get(k) };
+    return { onChange, getAlertSettings, saveAlertSettings, saveDevice, loadDemandesBetween, loadDemandesOfPlate, olderOnDemand: () => !!demandesFeed && !demandesFeed.everything, loadHistory, reportProblem, reportField, updateField, deleteProblem, purgeReportPhotos, markProblemHandled, validateWash, saveHayons, deleteHayon, retireHayon, restoreHayon, markHayonNotDone, subscribeProvider, loadProviderMonth, getProvider, answer, undoDone, loadProof, applyAnswer, markAnswerSeen, markAnswerUnseen, completeDemande, acceptProposedDate, saveProvider, saveAccount, deleteAccount, getAccount, linkRequests, subscribe, saveDemande, setStatus, deleteDemande, loadTrash, restoreDemandes, purgeTrash, saveSettings, saveGarages, saveVehicle, updateVehicleModel, addPhoto, removePhoto, addModelPhoto, removeModelPhoto, addRequestPhoto, removeRequestPhoto, loadPhoto, cachedPhoto: (k) => photoCache.get(k) };
   }
 
   return { createStore, MAX_PHOTOS_PER_VEHICLE };

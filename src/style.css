@@ -1361,8 +1361,15 @@ body:not(.presta-mode) .power-btn.armed { background: var(--danger); color: #fff
 .plan-box-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .plan-box-actions button { min-height: 40px; border-radius: 999px; border: 0; box-shadow: 0 0 0 .5px rgba(10, 20, 28, .12), 0 1px 2px rgba(10, 20, 28, .08); }
 .plan-box .plan-link { align-self: flex-start; padding: 0; }
-.plan-photos { display: flex; gap: 8px; }
+.plan-photos { display: flex; flex-wrap: wrap; gap: 10px; }
 .plan-photos img { width: 96px; height: 72px; border-radius: 10px; object-fit: cover; cursor: zoom-in; }
+.plan-ph { position: relative; display: block; }
+.plan-ph img { display: block; }
+.plan-ph .sheet-ph-x { top: -7px; right: -7px; width: 24px; height: 24px; }
+.plan-ph .sheet-ph-x.armed { background: var(--danger); }
+.plan-ph-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 96px; height: 72px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: var(--surface-2); box-shadow: 0 0 0 1px var(--line) inset; color: var(--accent); font: 600 12.5px var(--f-body); cursor: pointer; }
+.plan-ph-add .icon { width: 20px; height: 20px; }
+.plan-ph-hint { margin: 6px 0 0; font-size: 12.5px; color: var(--ink-2); }
 .plan-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .plan-steps button { flex-direction: column; gap: 4px; min-height: 52px; padding: 6px 2px; border: 0; border-radius: 11px; background: none; color: var(--ink-2); font: 600 12.5px var(--f-body); -webkit-tap-highlight-color: transparent; transition: background-color .18s ease, color .18s ease; }
 .plan-steps button i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }

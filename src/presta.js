@@ -92,8 +92,12 @@
         (d.tache ? `<p class="job-task">${icon("check")}<span><b>À faire :</b> ${esc(d.tache)}</span></p>` : "") +
         (d.notes ? `<p class="job-note">${esc(d.notes)}</p>` : "");
     }
-    const photosStrip = (d) => (D.isWindshield(d) && modelPhotos(d).length
-      ? `<div class="job-photos">${modelPhotos(d).slice(0, 4).map((p) => `<img src="${safeImageSrc(p.thumb)}" data-zoom="${esc(p.key)}" alt="Photo du pare-brise">`).join("")}</div>` : "");
+    // The model's windshield photos, then the photos the team added to this request (any service, even after sending).
+    const photosStrip = (d) => {
+      const list = [...(D.isWindshield(d) ? modelPhotos(d).slice(0, 4).map((p) => ({ ...p, alt: "Photo du pare-brise" })) : []),
+        ...D.requestPhotos(d).map((p) => ({ ...p, alt: `Photo de ${d.plaque || "la demande"}` }))];
+      return list.length ? `<div class="job-photos" data-zoom-set>${list.map((p) => `<img src="${safeImageSrc(p.thumb)}" data-zoom="${esc(p.key)}" alt="${esc(p.alt)}">`).join("")}</div>` : "";
+    };
     // A report sent by mistake: its author removes it until the team has handled it (two taps: the first one asks).
     function deleteReportBtn(p) {
       if (p.statut === "traite" || p.par !== email) return "";

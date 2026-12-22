@@ -866,6 +866,10 @@
   const PHOTO_KEEP_DAYS = 40;
   const reportPhotos = (s) => (Array.isArray(s?.photos) ? s.photos.filter(Boolean) : s?.photo ? [s.photo] : []);
   const photosField = (photos) => { const list = (photos || []).filter(Boolean).slice(0, MAX_REPORT_PHOTOS); return list.length ? { photos: list } : {}; };
+  // Photos of one request (the damaged custode, the car's state…), added by the team even after it was sent:
+  // [{key, thumb, addedAt}] on the request, full images in photos/<key>. Same size as a report photo.
+  const MAX_REQUEST_PHOTOS = 3;
+  const requestPhotos = (d) => (Array.isArray(d?.photos) ? d.photos.filter((p) => p && typeof p.key === "string" && p.key) : []);
   const photosLabel = (s) => { const n = reportPhotos(s).length; return n ? ` · ${n > 1 ? n + " photos" : "avec photo"}` : s?.photosEffacees ? " · photo effacée" : ""; };
   // Reports handled more than PHOTO_KEEP_DAYS ago that still have photos: their photos can go.
   function photosToErase(list, nowIso) {
@@ -1186,7 +1190,7 @@
     ["prestataire", "Prestataire"], ["service", "Prestation"], ["formule", "Formule"], ["plaque", "Plaque"], ["modele", "Modèle"],
     ["cubage", "Cubage"], ["site", "Site"], ["adresse", "Adresse"], ["tache", "Travail demandé"], ["notes", "Remarque"],
   ];
-  const HISTORY_LABELS = { ...Object.fromEntries(HISTORY_FIELDS), reponse: "Réponse du prestataire", note: "Note du prestataire", dateProposee: "Date proposée" };
+  const HISTORY_LABELS = { ...Object.fromEntries(HISTORY_FIELDS), reponse: "Réponse du prestataire", note: "Note du prestataire", dateProposee: "Date proposée", photos: "Photos" };
   const plainValue = (v) => (v == null ? "" : typeof v === "number" ? v : String(v).slice(0, 300));
   // Fields that really changed between the request before and the fields being written ("" for empty).
   function changesBetween(before, after) {
@@ -1367,7 +1371,7 @@
     HISTORY_FIELDS, changesBetween, answerChanges, historyValue, historyLines, historyWhen,
     ANSWERS, answerOf, isForProvider, isAccepted, awaitsTeam, isLate, providerLists, providerCounts, answerSummary, statusFromAnswer, answerPatch, unseenAnswers, seenAnswers,
     UNDO_DONE_MINUTES, UNDO_DONE_LABEL, undoDoneLeftMs, canUndoDone, undoDonePatch, undoDoneChanges,
-    PROBLEMS, PROBLEM_TEXT_MAX, problemOf, problemSummary, problemReport, MAX_REPORT_PHOTOS, PHOTO_KEEP_DAYS, reportPhotos, photosLabel, photosToErase, PROBLEM_AFTER_DONE_DAYS, canReportAfterDone, openProblems, handledProblems, problemsOfRequest, problemsOfPlate, FIELD_ISSUES, isFieldReport, fieldReport, fieldNoteOf, fieldEditPatch, isWashReport, washFromReport, washOfReport,
+    PROBLEMS, PROBLEM_TEXT_MAX, problemOf, problemSummary, problemReport, MAX_REPORT_PHOTOS, PHOTO_KEEP_DAYS, reportPhotos, photosLabel, MAX_REQUEST_PHOTOS, requestPhotos, photosToErase, PROBLEM_AFTER_DONE_DAYS, canReportAfterDone, openProblems, handledProblems, problemsOfRequest, problemsOfPlate, FIELD_ISSUES, isFieldReport, fieldReport, fieldNoteOf, fieldEditPatch, isWashReport, washFromReport, washOfReport,
     TRASH_DAYS, trashPurgeDate, trashDaysLeft, groupTrash,
   };
 });
