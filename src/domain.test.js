@@ -1115,3 +1115,13 @@ test("custode : avant seulement sur un utilitaire, les quatre sur un minibus ou 
   assert.equal(ids({ service: "pare-brise", vitre: "custode", modele: "Peugeot 208" }).length, 4);
   assert.equal(ids({ service: "pare-brise", vitre: "vitre", modele: "Opel Movano 2023" }).length, 4, "une vitre peut être à l'arrière");
 });
+
+test("awaitsTeam: no « Accepter » while City Drop has not answered the provider's proposal", () => {
+  const d = { id: "a", statut: "envoyee", date: "2026-12-23" };
+  assert.equal(D.awaitsTeam(d), false);
+  assert.equal(D.awaitsTeam({ ...d, retour: { etat: "autre-date", date: "2026-12-24" } }), true);
+  assert.equal(D.awaitsTeam({ ...d, retour: { etat: "refuse" } }), true);
+  assert.equal(D.awaitsTeam({ ...d, retour: { etat: "autre-date", date: "2026-12-24", vu: true } }), false);
+  assert.equal(D.awaitsTeam({ ...d, statut: "confirmee", retour: { etat: "autre-date", date: "2026-12-24", vu: true } }), false);
+  assert.equal(D.awaitsTeam({ ...d, retour: { etat: "confirme" } }), false);
+});
