@@ -85,6 +85,10 @@ async function seed(thumbs) {
     await p.screenshot({ path: `${OUT}/${pre}${scheme}-1-a-valider.png` });
     await p.screenshot({ path: `${OUT}/${pre}${scheme}-1-a-valider-long.png`, fullPage: true });
     if (!BEFORE) {
+      // Date proposée, pas encore vue par City Drop : pas de « Accepter », une capsule d'attente à la place.
+      if (await p.locator('[data-take="v4"]').count()) errors.push('Accepter encore visible sur une date proposée en attente');
+      if (!(await p.locator('[data-job="v4"] .ask-wait').count())) errors.push('« En attente du retour City Drop » absent');
+      await p.locator('[data-job="v4"]').screenshot({ path: `${OUT}/${scheme}-1b-en-attente-city-drop.png` });
       await p.click('[data-act="date"][data-id="v4"]'); await p.waitForTimeout(600); await p.screenshot({ path: `${OUT}/${scheme}-2-feuille-autre-date.png` });
       await p.click('.sheet-x'); await p.waitForTimeout(500);
       await p.click('[data-act="refuse"][data-id="v3"]'); await p.waitForTimeout(600); await p.screenshot({ path: `${OUT}/${scheme}-3-feuille-pas-possible.png` });

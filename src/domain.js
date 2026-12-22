@@ -800,6 +800,9 @@
   // Provider screen. A new request is first accepted (or answered with another date / not possible);
   // once accepted it shows on every day the vehicle is on site, so it can be done early.
   const isAccepted = (d) => d.statut === "confirmee" || d.retour?.etat === "confirme";
+  // The provider proposed another date (or said not possible / vehicle absent) and the team has not answered yet:
+  // « Accepter » would overwrite that answer, so the card waits for City Drop (Fabian, 2026-12-22).
+  const awaitsTeam = (d) => !!d?.retour && ["autre-date", "refuse", "absent"].includes(d.retour.etat) && !d.retour.vu && !isAccepted(d);
   function providerLists(demandes, todayIso) {
     const mine = demandes.filter(isForProvider);
     const open = mine.filter((d) => !isDoneByProvider(d));
@@ -1362,7 +1365,7 @@
     providerFromGarage, mailCompletion, normalizeGarages, garageRuleOf, siteFromGarage, providerSites, garageList, mailMarkers, robotHealth, ROBOT_LATE_MINUTES, ROBOT_QUIET_DAYS,
     HAYON_CYCLE_DAYS, HAYON_LEVELS, isHayon, daysBetween, hayonLevel, hayonDone, hayonAutoClose, confirmsAlone, slotOver, autoConfirms, autoCloses, hayonFollowUp, hayonTooSoon, hayonWarnings, parseHayonList, metabaseHasHayon, metabaseInFleet, hayonsToStart, dateInText,
     HISTORY_FIELDS, changesBetween, answerChanges, historyValue, historyLines, historyWhen,
-    ANSWERS, answerOf, isForProvider, isAccepted, isLate, providerLists, providerCounts, answerSummary, statusFromAnswer, answerPatch, unseenAnswers, seenAnswers,
+    ANSWERS, answerOf, isForProvider, isAccepted, awaitsTeam, isLate, providerLists, providerCounts, answerSummary, statusFromAnswer, answerPatch, unseenAnswers, seenAnswers,
     UNDO_DONE_MINUTES, UNDO_DONE_LABEL, undoDoneLeftMs, canUndoDone, undoDonePatch, undoDoneChanges,
     PROBLEMS, PROBLEM_TEXT_MAX, problemOf, problemSummary, problemReport, MAX_REPORT_PHOTOS, PHOTO_KEEP_DAYS, reportPhotos, photosLabel, photosToErase, PROBLEM_AFTER_DONE_DAYS, canReportAfterDone, openProblems, handledProblems, problemsOfRequest, problemsOfPlate, FIELD_ISSUES, isFieldReport, fieldReport, fieldNoteOf, fieldEditPatch, isWashReport, washFromReport, washOfReport,
     TRASH_DAYS, trashPurgeDate, trashDaysLeft, groupTrash,

@@ -1133,6 +1133,8 @@ textarea.sheet-input { display: block; padding: 14px 16px; min-height: 96px; lin
 .ask-alt-art { display: grid; place-items: center; width: 28px; height: 28px; flex: none; }
 .ask-alt-art .act-art { width: 28px; height: 28px; }
 @media (prefers-reduced-motion: reduce) { .ask-alt:active { transform: none; } }
+.ask-wait { display: flex; gap: 8px; align-items: center; justify-content: center; min-height: 50px; margin: 0; padding: 0 16px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font: 650 15px var(--f-body); letter-spacing: -.01em; }
+.ask-wait .icon { flex: none; width: 18px; height: 18px; }
 .ask-answer { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--st-todo-bg); color: var(--st-todo); font-size: 13.5px; }
 .ask-answer .icon { flex: none; width: 17px; height: 17px; margin-top: 1px; }
 .ask-answer span { display: flex; flex-direction: column; gap: 1px; font-weight: 500; }
@@ -2879,6 +2881,7 @@ body.presta-mode .brand-word, body:not(.presta-mode) .brand-word { font-size: 17
 .act-lbl { font-size: 12px; }
 .job-actions .act-btn, .act-btn { gap: 4px; padding: 2px; }
 .ask-alt { min-height: 42px; font-size: 14.5px; }
+.ask-wait { min-height: 40px; font-size: 14.5px; }
 .ask-alt-art, .ask-alt-art .act-art { width: 22px; height: 22px; }
 
 /* Chiffres des résumés : 31–48 px → 24–34 px. */
@@ -4416,6 +4419,9 @@ window.SUIVI_FIREBASE_CONFIG = {
   // Provider screen. A new request is first accepted (or answered with another date / not possible);
   // once accepted it shows on every day the vehicle is on site, so it can be done early.
   const isAccepted = (d) => d.statut === "confirmee" || d.retour?.etat === "confirme";
+  // The provider proposed another date (or said not possible / vehicle absent) and the team has not answered yet:
+  // « Accepter » would overwrite that answer, so the card waits for City Drop (Fabian, 2026-12-22).
+  const awaitsTeam = (d) => !!d?.retour && ["autre-date", "refuse", "absent"].includes(d.retour.etat) && !d.retour.vu && !isAccepted(d);
   function providerLists(demandes, todayIso) {
     const mine = demandes.filter(isForProvider);
     const open = mine.filter((d) => !isDoneByProvider(d));
@@ -4978,7 +4984,7 @@ window.SUIVI_FIREBASE_CONFIG = {
     providerFromGarage, mailCompletion, normalizeGarages, garageRuleOf, siteFromGarage, providerSites, garageList, mailMarkers, robotHealth, ROBOT_LATE_MINUTES, ROBOT_QUIET_DAYS,
     HAYON_CYCLE_DAYS, HAYON_LEVELS, isHayon, daysBetween, hayonLevel, hayonDone, hayonAutoClose, confirmsAlone, slotOver, autoConfirms, autoCloses, hayonFollowUp, hayonTooSoon, hayonWarnings, parseHayonList, metabaseHasHayon, metabaseInFleet, hayonsToStart, dateInText,
     HISTORY_FIELDS, changesBetween, answerChanges, historyValue, historyLines, historyWhen,
-    ANSWERS, answerOf, isForProvider, isAccepted, isLate, providerLists, providerCounts, answerSummary, statusFromAnswer, answerPatch, unseenAnswers, seenAnswers,
+    ANSWERS, answerOf, isForProvider, isAccepted, awaitsTeam, isLate, providerLists, providerCounts, answerSummary, statusFromAnswer, answerPatch, unseenAnswers, seenAnswers,
     UNDO_DONE_MINUTES, UNDO_DONE_LABEL, undoDoneLeftMs, canUndoDone, undoDonePatch, undoDoneChanges,
     PROBLEMS, PROBLEM_TEXT_MAX, problemOf, problemSummary, problemReport, MAX_REPORT_PHOTOS, PHOTO_KEEP_DAYS, reportPhotos, photosLabel, photosToErase, PROBLEM_AFTER_DONE_DAYS, canReportAfterDone, openProblems, handledProblems, problemsOfRequest, problemsOfPlate, FIELD_ISSUES, isFieldReport, fieldReport, fieldNoteOf, fieldEditPatch, isWashReport, washFromReport, washOfReport,
     TRASH_DAYS, trashPurgeDate, trashDaysLeft, groupTrash,
@@ -6232,13 +6238,14 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
     function askAnswer(d) {
       const r = d.retour;
       if (!r || ["fait", "confirme", "erreur"].includes(r.etat)) return "";
-      return `<p class="ask-answer">${icon("clock")}<span><b>${esc(D.answerSummary(r))}</b>${r.vu ? "Vu par l'équipe" : "En attente de l'équipe"}</span></p>`;
+      return `<p class="ask-answer">${icon("clock")}<span><b>${esc(D.answerSummary(r))}</b>${r.vu ? "Vu par l'équipe" : "Envoyé à City Drop"}</span></p>`;
     }
     function validateCard(d) {
       const flying = state.accepting === d.id;
       return `<article class="job ask${flying ? " accepting" : ""}" data-job="${esc(d.id)}">${askWhen(d)}${askFacts(d)}${d.tache ? `<p class="job-task">${icon("check")}<span><b>À faire :</b> ${esc(d.tache)}</span></p>` : ""}${d.notes ? `<p class="job-note">${esc(d.notes)}</p>` : ""}${photosStrip(d)}${askAnswer(d)}
         ${state.busy.has(d.id) && !flying ? busyLine : `<div class="job-actions ask-btns">
-          <button type="button" class="primary big ok-btn" data-take="${esc(d.id)}"><span class="ok-badge" aria-hidden="true">${icon("check")}</span>Accepter</button>
+          ${D.awaitsTeam(d) ? `<p class="ask-wait" role="status">${icon("clock")}En attente du retour City Drop</p>`
+            : `<button type="button" class="primary big ok-btn" data-take="${esc(d.id)}"><span class="ok-badge" aria-hidden="true">${icon("check")}</span>Accepter</button>`}
           <div class="ask-alts">${askAlt("date", d.id, "Autre date")}${askAlt("refuse", d.id, "Pas possible")}</div></div>`}
       ${flying ? `<div class="job-done-flash ask-flash" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7.5 7.5L37.5 19"/></svg><b>Acceptée</b><small>Rangée dans ${esc(state.acceptTo === "today" ? "Aujourd'hui" : "À venir")}</small></div>` : ""}</article>
 `;
@@ -6743,6 +6750,7 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
     // les cartes du dessous remontent et le compteur de l'onglet rebondit. Sans animation si « réduire les animations ».
     async function acceptRequest(d) {
       if (!d || state.accepting) return;
+      if (D.awaitsTeam(d)) return toast("En attente du retour City Drop");
       const to = d.date && d.date <= today() ? "today" : "upcoming";
       const label = to === "today" ? "Aujourd'hui" : "À venir";
       if (!reduceMotion()) {

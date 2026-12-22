@@ -1087,6 +1087,8 @@ textarea.sheet-input { display: block; padding: 14px 16px; min-height: 96px; lin
 .ask-alt-art { display: grid; place-items: center; width: 28px; height: 28px; flex: none; }
 .ask-alt-art .act-art { width: 28px; height: 28px; }
 @media (prefers-reduced-motion: reduce) { .ask-alt:active { transform: none; } }
+.ask-wait { display: flex; gap: 8px; align-items: center; justify-content: center; min-height: 50px; margin: 0; padding: 0 16px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font: 650 15px var(--f-body); letter-spacing: -.01em; }
+.ask-wait .icon { flex: none; width: 18px; height: 18px; }
 .ask-answer { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--st-todo-bg); color: var(--st-todo); font-size: 13.5px; }
 .ask-answer .icon { flex: none; width: 17px; height: 17px; margin-top: 1px; }
 .ask-answer span { display: flex; flex-direction: column; gap: 1px; font-weight: 500; }

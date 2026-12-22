@@ -214,13 +214,14 @@
     function askAnswer(d) {
       const r = d.retour;
       if (!r || ["fait", "confirme", "erreur"].includes(r.etat)) return "";
-      return `<p class="ask-answer">${icon("clock")}<span><b>${esc(D.answerSummary(r))}</b>${r.vu ? "Vu par l'équipe" : "En attente de l'équipe"}</span></p>`;
+      return `<p class="ask-answer">${icon("clock")}<span><b>${esc(D.answerSummary(r))}</b>${r.vu ? "Vu par l'équipe" : "Envoyé à City Drop"}</span></p>`;
     }
     function validateCard(d) {
       const flying = state.accepting === d.id;
       return `<article class="job ask${flying ? " accepting" : ""}" data-job="${esc(d.id)}">${askWhen(d)}${askFacts(d)}${d.tache ? `<p class="job-task">${icon("check")}<span><b>À faire :</b> ${esc(d.tache)}</span></p>` : ""}${d.notes ? `<p class="job-note">${esc(d.notes)}</p>` : ""}${photosStrip(d)}${askAnswer(d)}
         ${state.busy.has(d.id) && !flying ? busyLine : `<div class="job-actions ask-btns">
-          <button type="button" class="primary big ok-btn" data-take="${esc(d.id)}"><span class="ok-badge" aria-hidden="true">${icon("check")}</span>Accepter</button>
+          ${D.awaitsTeam(d) ? `<p class="ask-wait" role="status">${icon("clock")}En attente du retour City Drop</p>`
+            : `<button type="button" class="primary big ok-btn" data-take="${esc(d.id)}"><span class="ok-badge" aria-hidden="true">${icon("check")}</span>Accepter</button>`}
           <div class="ask-alts">${askAlt("date", d.id, "Autre date")}${askAlt("refuse", d.id, "Pas possible")}</div></div>`}
       ${flying ? `<div class="job-done-flash ask-flash" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7.5 7.5L37.5 19"/></svg><b>Acceptée</b><small>Rangée dans ${esc(state.acceptTo === "today" ? "Aujourd'hui" : "À venir")}</small></div>` : ""}</article>
 `;
@@ -725,6 +726,7 @@
     // les cartes du dessous remontent et le compteur de l'onglet rebondit. Sans animation si « réduire les animations ».
     async function acceptRequest(d) {
       if (!d || state.accepting) return;
+      if (D.awaitsTeam(d)) return toast("En attente du retour City Drop");
       const to = d.date && d.date <= today() ? "today" : "upcoming";
       const label = to === "today" ? "Aujourd'hui" : "À venir";
       if (!reduceMotion()) {
