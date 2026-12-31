@@ -1,6 +1,6 @@
 # Véhicules de l'export Metabase (cubage, modèle, site par plaque)
 
-Chaque matin vers 6 h, le robot lit l'export Metabase déjà rangé par l'appli Runners dans la feuille
+Chaque heure, le robot lit l'export Metabase déjà rangé par l'appli Runners dans la feuille
 « Runners - données » (onglet **Planning**) et met dans l'appli, pour chaque plaque : code modèle, cubage, site.
 
 Ensuite, sans rien saisir :
@@ -13,14 +13,14 @@ Règle de mise à jour : les véhicules du jour sont ajoutés ou mis à jour ; u
 et n'est retiré qu'après 60 jours sans apparaître (l'export ne liste que les VU qui ont une location).
 Un export presque vide (moins de 20 véhicules) ne change rien.
 
-Coût Firestore : un seul document (`metabase/flotte`, ~25 Ko) écrit une fois par jour, lu une fois par ouverture de l'appli.
+Coût Firestore : un seul document (`metabase/flotte`, ~25 Ko) écrit au plus une fois par heure (seulement si quelque chose a changé), relu alors par chaque appli équipe ouverte : quelques centaines de lectures par jour au plus, loin du quota gratuit (50 000).
 Rien d'autre n'est copié : ni kilométrage, ni client, ni trajet. Les prestataires ne lisent pas ce document.
 
 ## Le CSV du mail Metabase (immobilisés compris)
 
 La feuille des Runners ne garde pas le modèle des véhicules immobilisés (IMPRODUCTIF, sous-statut 4).
 Le CSV « Runners planning » joint au mail Metabase, lui, a le modèle et la catégorie de chaque véhicule (~570).
-Si la boîte du robot reçoit ce mail (abonnement Metabase), le robot le lit chaque matin : le CSV fait foi pour
+Si la boîte du robot reçoit ce mail (abonnement Metabase), le robot le lit à chaque synchro : le CSV fait foi pour
 modèle et cubage, la feuille donne le site. Sans mail récent, il continue avec la feuille seule.
 Si la question Metabase a aussi la colonne **Matrice ID** (Cd Vehicules), le robot la garde : même matrice = même version
 du modèle (Movano 12 m³ 2023 ou 2025), quelle que soit l'année d'immatriculation. L'appli prend la version déjà choisie

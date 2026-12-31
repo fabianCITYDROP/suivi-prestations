@@ -5,7 +5,7 @@
 // Mode d'emploi : apps-script/LISEZMOI-flotte-metabase.md.
 //
 // L'export Metabase arrive par mail sur le compte des Runners, dont le script le range dans la feuille
-// « Runners - données », onglet Planning (une ligne par réservation). Chaque matin vers 6 h, ce script lit cet onglet
+// « Runners - données », onglet Planning (une ligne par réservation), rafraîchie chaque heure. Chaque heure aussi, ce script lit cet onglet
 // (en lecture seule : la feuille est partagée en « Lecteur » avec la boîte du robot), garde par plaque le code modèle,
 // la catégorie (= cubage) et le site où se trouve le VU, et écrit le tout dans UN document de l'appli : metabase/flotte.
 //
@@ -15,7 +15,6 @@
 
 const FLOTTE_ONGLET = 'Planning';
 const FLOTTE_JOURS_ABSENT = 60;
-const FLOTTE_HEURE = 6;
 
 // ---------- fonctions pures (testées dans flotte-metabase.test.js) ----------
 const clePlaque = (p) => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -126,6 +125,8 @@ function synchroFlotte() {
   else if (lu.getResponseCode() !== 404) throw new Error('Lecture de metabase/flotte refusée (' + lu.getResponseCode() + ') : republier les règles Firestore ?');
   const fusion = fusionnerFlotte(ancien, nouveau, aujourdhui);
   const donnees = JSON.stringify(fusion);
+  // Rien de neuf depuis la dernière heure : pas d'écriture (chaque écriture est relue par chaque appli ouverte).
+  if (donnees === JSON.stringify(ancien)) { console.log('Flotte Metabase : rien de changé (' + Object.keys(fusion).length + ' véhicules).'); return; }
   const corps = versFirestore({ majLe: new Date().toISOString(), nb: Object.keys(fusion).length, donnees });
   const r = firestore('patch', '/metabase/flotte?' + masque(['majLe', 'nb', 'donnees']), jeton, corps);
   if (r.getResponseCode() !== 200) throw new Error('Écriture de metabase/flotte refusée (' + r.getResponseCode() + ') : ' + r.getContentText().slice(0, 200));
@@ -149,10 +150,12 @@ function csvDuMail(props) {
   return {};
 }
 
-// À lancer une seule fois (bouton ▶) : crée le déclencheur de chaque matin et fait une première synchro.
+// À lancer une seule fois (bouton ▶) : crée le déclencheur de chaque heure (remplace celui de 6 h) et fait une première synchro.
+// Chaque heure, pour suivre l'export Metabase que l'appli Runners range dans la feuille à chaque heure pile :
+// sinon un VU arrivé dans un autre site dans la journée garde son ancien site jusqu'au lendemain matin.
 function installerFlotte() {
   ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'synchroFlotte').forEach((t) => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('synchroFlotte').timeBased().everyDays(1).atHour(FLOTTE_HEURE).inTimezone('Europe/Paris').create();
+  ScriptApp.newTrigger('synchroFlotte').timeBased().everyHours(1).create();
   synchroFlotte();
 }
 
