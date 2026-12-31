@@ -845,11 +845,15 @@
   // « Pas possible » (Fabian, 2026-12-31): the request leaves the provider's « À valider » at once (no « Accepter » to
   // tap again), and the team app cancels it. It comes back only if City Drop sends it again: the team's « Replanifier »
   // clears the refusal, a new City-Drop mail for the same slot revives the cancelled request (refusalOver).
-  const refusalOver = (d) => d?.retour?.etat === "refuse" && !!d.retour.applique && d.statut !== "annulee" && (d.updatedAt || "") > (d.retour.at || "");
-  const refusedByProvider = (d) => d?.retour?.etat === "refuse" && !refusalOver(d);
+  // Same for « Véhicule absent » (Fabian, 2026-12-31: « le véhicule est déjà parti… il faut que ça sorte »). Only another
+  // proposed date waits for City Drop.
+  const DROPPING_ANSWERS = ["refuse", "absent"];
+  const drops = (d) => DROPPING_ANSWERS.includes(d?.retour?.etat);
+  const refusalOver = (d) => drops(d) && !!d.retour.applique && d.statut !== "annulee" && (d.updatedAt || "") > (d.retour.at || "");
+  const refusedByProvider = (d) => drops(d) && !refusalOver(d);
   // The team sends a refused request again (Replanifier: status back from « Annulée », or another day, time or provider):
   // the old « Pas possible » is dropped, so the provider sees a fresh request to accept.
-  const refusalReplanned = (prev, next) => prev?.retour?.etat === "refuse" && next.statut !== "annulee"
+  const refusalReplanned = (prev, next) => drops(prev) && next.statut !== "annulee"
     && (prev.statut === "annulee" || movedFrom(prev, next));
   const movedFrom = (prev, next) => ["date", "debut", "prestataire"].some((k) => (next[k] || "") !== (prev[k] || ""));
   function providerLists(demandes, todayIso) {
@@ -882,7 +886,7 @@
     if (!r || r.applique) return null;
     if (r.etat === "fait" && d.statut !== "realisee") return "realisee";
     if (r.etat === "confirme" && ["a_envoyer", "envoyee"].includes(d.statut)) return "confirmee";
-    if (r.etat === "refuse" && !CLOSED_STATUSES.includes(d.statut)) return "annulee";
+    if (DROPPING_ANSWERS.includes(r.etat) && !CLOSED_STATUSES.includes(d.statut)) return "annulee";
     return null;
   }
   // ---------- problems seen on a vehicle (collection "signalements", written by the provider) ----------
@@ -996,7 +1000,7 @@
     const r = { ...retour, at: nowIso };
     const patch = { retour: r, updatedAt: nowIso };
     // A refusal is cancelled by the team's app (the provider never writes « Annulée »: the access rules refuse it).
-    const status = d.statut === "annulee" || r.etat === "refuse" ? null : statusFromAnswer({ ...d, retour: r });
+    const status = d.statut === "annulee" || DROPPING_ANSWERS.includes(r.etat) ? null : statusFromAnswer({ ...d, retour: r });
     if (!status) return patch;
     patch.statut = status;
     if (!d.sentAt) patch.sentAt = nowIso;

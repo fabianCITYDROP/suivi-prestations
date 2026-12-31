@@ -93,6 +93,8 @@ test("annulée après « Pas possible » : pas d'alerte « Demande annulée » a
   const r = N.aAnnoncer([{ ...base, statut: "annulee", retour: { etat: "refuse", at: "2026-11-01T08:00:00.000Z" }, notifie: { demande: "khalid", annulee: false } }], DEPUIS);
   assert.deepEqual(r.prestataires, {});
   assert.equal(r.marques[0].notifie.annulee, true);
+  const absent = N.aAnnoncer([{ ...base, statut: "annulee", retour: { etat: "absent", at: "2026-11-01T08:00:00.000Z" }, notifie: { demande: "khalid", annulee: false } }], DEPUIS);
+  assert.deepEqual(absent.prestataires, {});
 });
 
 test("une réponse du prestataire est annoncée à l'équipe, une fois par réponse", () => {

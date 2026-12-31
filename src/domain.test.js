@@ -294,7 +294,7 @@ test("a provider answer closes or confirms the request once", () => {
   assert.equal(D.statusFromAnswer(demande({ statut: "realisee", retour: { etat: "fait" } })), null);
   assert.equal(D.statusFromAnswer(demande({ retour: { etat: "confirme" } })), "confirmee");
   assert.equal(D.statusFromAnswer(demande({ statut: "confirmee", retour: { etat: "confirme" } })), null);
-  assert.equal(D.statusFromAnswer(demande({ retour: { etat: "absent" } })), null);
+  assert.equal(D.statusFromAnswer(demande({ retour: { etat: "absent" } })), "annulee");
   assert.equal(D.statusFromAnswer(demande()), null);
 });
 
@@ -1161,13 +1161,26 @@ test("« Pas possible » leaves « À valider » at once, the team app cancels i
   assert.equal(D.refusalReplanned(refused, { ...refused, prestataire: "Roig" }), true);
   assert.equal(D.refusalReplanned(refused, { ...refused, notes: "x" }), false, "an edit that sends nothing again keeps it");
   assert.equal(D.refusalReplanned(cancelled, { ...cancelled }), false, "still cancelled");
-  assert.equal(D.refusalReplanned({ ...d, statut: "annulee", retour: { etat: "absent" } }, d), false);
+  assert.equal(D.refusalReplanned({ ...d, statut: "annulee", retour: { etat: "autre-date" } }, d), false);
   // What the team's form does: a cancelled refusal is sent again only if the day, time or provider changed.
   const resent = (f) => D.refusalReplanned({ ...cancelled, statut: "envoyee" }, { ...f, statut: "envoyee" });
   assert.equal(resent({ ...cancelled, date: "2027-01-06" }), true);
   assert.equal(resent({ ...cancelled, notes: "x" }), false);
   assert.equal(D.refusalOver(revived), true);
   assert.equal(D.refusalOver(cancelled), false);
+});
+test("« Véhicule absent » leaves the provider's lists too and the team app cancels it; another date still waits", () => {
+  const at = "2026-12-31T10:00:00.000Z";
+  const d = { id: "a", statut: "confirmee", date: "2026-12-31", plaque: "AB-123-CD" };
+  const patch = D.answerPatch(d, { etat: "absent", par: "k" }, at);
+  assert.equal(patch.statut, undefined);
+  const lists = D.providerLists([{ ...d, ...patch }], "2026-12-31");
+  assert.deepEqual([...lists.validate, ...lists.today, ...lists.upcoming], []);
+  assert.equal(D.statusFromAnswer({ ...d, ...patch }), "annulee");
+  const other = { ...d, statut: "envoyee", retour: { etat: "autre-date", date: "2027-01-02", at } };
+  assert.equal(D.statusFromAnswer(other), null);
+  assert.deepEqual(D.providerLists([other], "2026-12-31").validate.map((x) => x.id), ["a"]);
+  assert.equal(D.awaitsTeam(other), true);
 });
 test("awaitsTeam: no « Accepter » while City Drop has not answered the provider's proposal", () => {
   const d = { id: "a", statut: "envoyee", date: "2026-12-23" };

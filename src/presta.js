@@ -713,7 +713,7 @@
       if (kind === "undo") { closeSheet(); return undoDone(d, note); }
       closeSheet();
       if (kind === "done") return finishDone(d, { ...withNote, ...(dr.part && D.canBeHalfDone(d) ? { partie: dr.part } : {}) });
-      if (kind === "absent") send(d, { etat: "absent", ...withNote }, "L'équipe est prévenue");
+      if (kind === "absent") send(d, { etat: "absent", ...withNote }, `${d.plaque || "Véhicule"} retiré de ta liste : City Drop est prévenu`);
       else if (kind === "refuse") send(d, { etat: "refuse", ...withNote }, `${d.plaque || "Demande"} retirée de ta liste : City Drop est prévenu`);
       else if (kind === "date") send(d, { etat: "autre-date", date: dr.date, ...(dr.time ? { debut: dr.time } : {}), ...withNote }, "Date proposée à l'équipe");
     }

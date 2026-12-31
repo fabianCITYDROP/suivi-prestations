@@ -136,8 +136,8 @@ function aAnnoncer(demandes, depuis) {
       apres.demande = d.prestataireId; apres.annulee = false;
     }
     if (d.statut === 'annulee' && avant.demande && !avant.annulee) {
-      // Annulée parce que le prestataire a dit « Pas possible » : il le sait déjà, pas d'alerte « Demande annulée ».
-      if (!(d.retour && d.retour.etat === 'refuse')) pour(avant.demande).annulees.push(ligneDemande(d));
+      // Annulée parce que le prestataire a dit « Pas possible » ou « Véhicule absent » : il le sait déjà, pas d'alerte « Demande annulée ».
+      if (!(d.retour && ['refuse', 'absent'].includes(d.retour.etat))) pour(avant.demande).annulees.push(ligneDemande(d));
       apres.annulee = true;
     }
     const r = d.retour;
