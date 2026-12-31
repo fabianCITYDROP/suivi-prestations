@@ -143,7 +143,8 @@
         D.changesBetween(previous || {}, fields).filter((c) => previous || c.apres !== ""));
       await writeWithHistory(ref, "set", {
         ...fields,
-        ...(previous?.retour ? { retour: previous.retour } : {}), // the provider's answer survives an edit by the team
+        // the provider's answer survives an edit by the team, except a « Pas possible » once the team sends the request again
+        ...(previous?.retour && !D.refusalReplanned(previous, fields) ? { retour: previous.retour } : {}),
         ...(previous?.source === "mail" ? D.mailMarkers(previous) : {}), // an imported request stays cancellable by a later mail
         ...(previous?.notifie ? { notifie: previous.notifie } : {}), // what the alerts already announced: never twice
         ...(D.requestPhotos(previous).length ? { photos: D.requestPhotos(previous) } : {}), // photos added on the request's card

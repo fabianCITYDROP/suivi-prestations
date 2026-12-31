@@ -1724,7 +1724,9 @@
   async function saveRequest(id, fields, { groupe, markSent }) {
     const before = demandeById(id);
     const current = before?.statut || "a_envoyer";
-    const statut = markSent && current === "a_envoyer" ? "envoyee" : current;
+    // « Replanifier » after a provider's « Pas possible » (cancelled by the app): another day, time or provider sends it again.
+    const resent = current === "annulee" && D.refusalReplanned({ ...before, statut: "envoyee" }, { ...fields, statut: "envoyee" });
+    const statut = resent ? "envoyee" : markSent && current === "a_envoyer" ? "envoyee" : current;
     const savedId = await state.store.saveDemande(id, { ...fields, ...D.providerFields(fields, before, pricesOf), groupe, statut }, before);
     await state.store.saveVehicle(vehicleOf(fields.plaque), fields);
     return savedId;

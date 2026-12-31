@@ -1139,6 +1139,36 @@ test("vitrage : un mail sans position dans la tâche la prend dans son commentai
   assert.equal(D.jobLabel({ service: "pare-brise", source: "mail", tache: "Remplacement custode", notes: "custode AVD cassée" }), "Custode avant droite");
 });
 
+test("« Pas possible » leaves « À valider » at once, the team app cancels it, a new sending brings it back", () => {
+  const at = "2026-12-31T10:00:00.000Z";
+  const d = { id: "a", statut: "envoyee", date: "2027-01-04", plaque: "AB-123-CD", prestataire: "Khalid" };
+  const patch = D.answerPatch(d, { etat: "refuse", par: "k", note: "pièce indisponible" }, at);
+  assert.equal(patch.statut, undefined, "the provider never writes « Annulée » (access rules)");
+  const refused = { ...d, ...patch };
+  assert.deepEqual(D.providerLists([refused], "2026-12-31").validate, [], "no « Accepter » to tap again");
+  assert.equal(D.statusFromAnswer(refused), "annulee");
+  assert.equal(D.statusFromAnswer({ ...refused, statut: "realisee" }), null);
+  const cancelled = { ...refused, statut: "annulee", retour: { ...refused.retour, applique: true }, updatedAt: "2026-12-31T10:01:00.000Z" };
+  assert.equal(D.statusFromAnswer(cancelled), null);
+  assert.deepEqual(D.providerLists([cancelled], "2026-12-31").validate, []);
+  // A new City-Drop mail for the same slot revives the cancelled request: the provider sees it again, with « Accepter ».
+  const revived = { ...cancelled, statut: "envoyee", updatedAt: "2026-12-31T15:00:00.000Z" };
+  assert.deepEqual(D.providerLists([revived], "2026-12-31").validate.map((x) => x.id), ["a"]);
+  assert.equal(D.awaitsTeam(revived), false);
+  // The team's « Replanifier » drops the refusal.
+  assert.equal(D.refusalReplanned(cancelled, { ...cancelled, statut: "envoyee" }), true);
+  assert.equal(D.refusalReplanned(refused, { ...refused, date: "2027-01-05" }), true);
+  assert.equal(D.refusalReplanned(refused, { ...refused, prestataire: "Roig" }), true);
+  assert.equal(D.refusalReplanned(refused, { ...refused, notes: "x" }), false, "an edit that sends nothing again keeps it");
+  assert.equal(D.refusalReplanned(cancelled, { ...cancelled }), false, "still cancelled");
+  assert.equal(D.refusalReplanned({ ...d, statut: "annulee", retour: { etat: "absent" } }, d), false);
+  // What the team's form does: a cancelled refusal is sent again only if the day, time or provider changed.
+  const resent = (f) => D.refusalReplanned({ ...cancelled, statut: "envoyee" }, { ...f, statut: "envoyee" });
+  assert.equal(resent({ ...cancelled, date: "2027-01-06" }), true);
+  assert.equal(resent({ ...cancelled, notes: "x" }), false);
+  assert.equal(D.refusalOver(revived), true);
+  assert.equal(D.refusalOver(cancelled), false);
+});
 test("awaitsTeam: no « Accepter » while City Drop has not answered the provider's proposal", () => {
   const d = { id: "a", statut: "envoyee", date: "2026-12-23" };
   assert.equal(D.awaitsTeam(d), false);

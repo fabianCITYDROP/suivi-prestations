@@ -4485,10 +4485,20 @@ window.SUIVI_FIREBASE_CONFIG = {
   const isAccepted = (d) => d.statut === "confirmee" || d.retour?.etat === "confirme";
   // The provider proposed another date (or said not possible / vehicle absent) and the team has not answered yet:
   // « Accepter » would overwrite that answer, so the card waits for City Drop (Fabian, 2026-12-22).
-  const awaitsTeam = (d) => !!d?.retour && ["autre-date", "refuse", "absent"].includes(d.retour.etat) && !d.retour.vu && !isAccepted(d);
+  const awaitsTeam = (d) => !!d?.retour && ["autre-date", "refuse", "absent"].includes(d.retour.etat) && !d.retour.vu && !isAccepted(d) && !refusalOver(d);
+  // « Pas possible » (Fabian, 2026-12-31): the request leaves the provider's « À valider » at once (no « Accepter » to
+  // tap again), and the team app cancels it. It comes back only if City Drop sends it again: the team's « Replanifier »
+  // clears the refusal, a new City-Drop mail for the same slot revives the cancelled request (refusalOver).
+  const refusalOver = (d) => d?.retour?.etat === "refuse" && !!d.retour.applique && d.statut !== "annulee" && (d.updatedAt || "") > (d.retour.at || "");
+  const refusedByProvider = (d) => d?.retour?.etat === "refuse" && !refusalOver(d);
+  // The team sends a refused request again (Replanifier: status back from « Annulée », or another day, time or provider):
+  // the old « Pas possible » is dropped, so the provider sees a fresh request to accept.
+  const refusalReplanned = (prev, next) => prev?.retour?.etat === "refuse" && next.statut !== "annulee"
+    && (prev.statut === "annulee" || movedFrom(prev, next));
+  const movedFrom = (prev, next) => ["date", "debut", "prestataire"].some((k) => (next[k] || "") !== (prev[k] || ""));
   function providerLists(demandes, todayIso) {
     const mine = demandes.filter(isForProvider);
-    const open = mine.filter((d) => !isDoneByProvider(d));
+    const open = mine.filter((d) => !isDoneByProvider(d) && !refusedByProvider(d));
     const accepted = open.filter(isAccepted);
     return {
       validate: open.filter((d) => !isAccepted(d)).sort(byDateThenTime),
@@ -4516,6 +4526,7 @@ window.SUIVI_FIREBASE_CONFIG = {
     if (!r || r.applique) return null;
     if (r.etat === "fait" && d.statut !== "realisee") return "realisee";
     if (r.etat === "confirme" && ["a_envoyer", "envoyee"].includes(d.statut)) return "confirmee";
+    if (r.etat === "refuse" && !CLOSED_STATUSES.includes(d.statut)) return "annulee";
     return null;
   }
   // ---------- problems seen on a vehicle (collection "signalements", written by the provider) ----------
@@ -4628,7 +4639,8 @@ window.SUIVI_FIREBASE_CONFIG = {
   function answerPatch(d, retour, nowIso) {
     const r = { ...retour, at: nowIso };
     const patch = { retour: r, updatedAt: nowIso };
-    const status = d.statut === "annulee" ? null : statusFromAnswer({ ...d, retour: r });
+    // A refusal is cancelled by the team's app (the provider never writes « Annulée »: the access rules refuse it).
+    const status = d.statut === "annulee" || r.etat === "refuse" ? null : statusFromAnswer({ ...d, retour: r });
     if (!status) return patch;
     patch.statut = status;
     if (!d.sentAt) patch.sentAt = nowIso;
@@ -5052,7 +5064,7 @@ window.SUIVI_FIREBASE_CONFIG = {
     providerFromGarage, mailCompletion, normalizeGarages, garageRuleOf, siteFromGarage, providerSites, garageList, mailMarkers, robotHealth, ROBOT_LATE_MINUTES, ROBOT_QUIET_DAYS,
     HAYON_CYCLE_DAYS, HAYON_LEVELS, isHayon, daysBetween, hayonLevel, hayonDone, hayonAutoClose, confirmsAlone, slotOver, autoConfirms, autoCloses, hayonFollowUp, hayonTooSoon, hayonWarnings, parseHayonList, metabaseHasHayon, metabaseInFleet, hayonsToStart, dateInText,
     HISTORY_FIELDS, changesBetween, answerChanges, historyValue, historyLines, historyWhen,
-    ANSWERS, answerOf, isForProvider, isAccepted, awaitsTeam, isLate, providerLists, providerCounts, answerSummary, statusFromAnswer, answerPatch, unseenAnswers, seenAnswers,
+    ANSWERS, answerOf, isForProvider, isAccepted, awaitsTeam, refusedByProvider, refusalOver, refusalReplanned, isLate, providerLists, providerCounts, answerSummary, statusFromAnswer, answerPatch, unseenAnswers, seenAnswers,
     UNDO_DONE_MINUTES, UNDO_DONE_LABEL, undoDoneLeftMs, canUndoDone, undoDonePatch, undoDoneChanges,
     PROBLEMS, PROBLEM_TEXT_MAX, problemOf, problemSummary, problemReport, MAX_REPORT_PHOTOS, PHOTO_KEEP_DAYS, reportPhotos, photosLabel, MAX_REQUEST_PHOTOS, requestPhotos, photosToErase, PROBLEM_AFTER_DONE_DAYS, canReportAfterDone, openProblems, handledProblems, problemsOfRequest, problemsOfPlate, FIELD_ISSUES, isFieldReport, fieldReport, fieldNoteOf, fieldEditPatch, isWashReport, washFromReport, washOfReport,
     TRASH_DAYS, trashPurgeDate, trashDaysLeft, groupTrash,
@@ -5205,7 +5217,8 @@ window.SUIVI_FIREBASE_CONFIG = {
         D.changesBetween(previous || {}, fields).filter((c) => previous || c.apres !== ""));
       await writeWithHistory(ref, "set", {
         ...fields,
-        ...(previous?.retour ? { retour: previous.retour } : {}), // the provider's answer survives an edit by the team
+        // the provider's answer survives an edit by the team, except a « Pas possible » once the team sends the request again
+        ...(previous?.retour && !D.refusalReplanned(previous, fields) ? { retour: previous.retour } : {}),
         ...(previous?.source === "mail" ? D.mailMarkers(previous) : {}), // an imported request stays cancellable by a later mail
         ...(previous?.notifie ? { notifie: previous.notifie } : {}), // what the alerts already announced: never twice
         ...(D.requestPhotos(previous).length ? { photos: D.requestPhotos(previous) } : {}), // photos added on the request's card
@@ -6244,7 +6257,7 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
       undo: { title: "Remettre à faire ?", btn: "Oui, remettre à faire", noteLabel: "Un mot pour l'équipe", ph: "Ex. c'était le véhicule d'à côté" },
       date: { title: "Reporter", btn: "Proposer cette date", noteLabel: "Un mot pour l'équipe", ph: "Ex. complet jeudi matin" },
       absent: { title: "Véhicule absent", btn: "Signaler le véhicule absent", noteLabel: "Un mot pour l'équipe", ph: "Ex. pas sur le parking à 9 h" },
-      refuse: { title: "Pas possible", btn: "Confirmer : pas possible", noteLabel: "Pourquoi ?", ph: "Ex. pièce indisponible" },
+      refuse: { title: "Pas possible", btn: "Envoyer à City Drop", noteLabel: "Pourquoi ?", ph: "Ex. pièce indisponible" },
       problem: { title: "Problème sur le véhicule", btn: "Envoyer à l'équipe" },
     };
     const actOf = () => { const [kind, id] = (state.openForm || "").split(":"); return { kind, d: byId(id) }; };
@@ -6338,7 +6351,7 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
     // Réponse déjà envoyée (autre date, pas possible…) : pastille orange en haut de la carte, l'équipe n'a pas encore tranché.
     function askAnswer(d) {
       const r = d.retour;
-      if (!r || ["fait", "confirme", "erreur"].includes(r.etat)) return "";
+      if (!r || ["fait", "confirme", "erreur"].includes(r.etat) || D.refusalOver(d)) return "";
       return `<p class="ask-answer">${icon("clock")}<span><b>${esc(D.answerSummary(r))}</b>${r.vu ? "Vu par l'équipe" : "Envoyé à City Drop"}</span></p>`;
     }
     function validateCard(d) {
@@ -6420,7 +6433,7 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
     function validateTab(all) {
       const list = all.filter((d) => d.id !== state.gone);
       if (!list.length) return `<div class="job-empty ask-empty"><span class="svc-tile lg" aria-hidden="true">${self.IssueArt?.art("empty-inbox", "svc-art") || ""}</span><b>Aucune demande à valider</b><span>Les nouvelles demandes de City-Drop arrivent ici.</span></div>`;
-      const waiting = list.filter((d) => d.retour && !["fait", "confirme", "erreur"].includes(d.retour.etat)).length;
+      const waiting = list.filter((d) => d.retour && !["fait", "confirme", "erreur"].includes(d.retour.etat) && !D.refusalOver(d)).length;
       const todo = list.length - waiting;
       const tile = (n, label, cls = "") => `<div class="ask-stat${cls}"><b>${n}</b><span>${label}</span></div>`;
       return `<section class="ask-sum" aria-label="Résumé">
@@ -6835,7 +6848,7 @@ ${lin("ora", [[0, "#ffd08a"], [0.5, "#f59e1b"], [1, "#c46d00"]])}
       closeSheet();
       if (kind === "done") return finishDone(d, { ...withNote, ...(dr.part && D.canBeHalfDone(d) ? { partie: dr.part } : {}) });
       if (kind === "absent") send(d, { etat: "absent", ...withNote }, "L'équipe est prévenue");
-      else if (kind === "refuse") send(d, { etat: "refuse", ...withNote }, "L'équipe est prévenue");
+      else if (kind === "refuse") send(d, { etat: "refuse", ...withNote }, `${d.plaque || "Demande"} retirée de ta liste : City Drop est prévenu`);
       else if (kind === "date") send(d, { etat: "autre-date", date: dr.date, ...(dr.time ? { debut: dr.time } : {}), ...withNote }, "Date proposée à l'équipe");
     }
     const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -8795,7 +8808,9 @@ function page(texte) {
   async function saveRequest(id, fields, { groupe, markSent }) {
     const before = demandeById(id);
     const current = before?.statut || "a_envoyer";
-    const statut = markSent && current === "a_envoyer" ? "envoyee" : current;
+    // « Replanifier » after a provider's « Pas possible » (cancelled by the app): another day, time or provider sends it again.
+    const resent = current === "annulee" && D.refusalReplanned({ ...before, statut: "envoyee" }, { ...fields, statut: "envoyee" });
+    const statut = resent ? "envoyee" : markSent && current === "a_envoyer" ? "envoyee" : current;
     const savedId = await state.store.saveDemande(id, { ...fields, ...D.providerFields(fields, before, pricesOf), groupe, statut }, before);
     await state.store.saveVehicle(vehicleOf(fields.plaque), fields);
     return savedId;

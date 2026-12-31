@@ -89,6 +89,12 @@ test("changement de prestataire, annulation, puis replanification", () => {
   assert.equal(replan.prestataires.khalid.nouvelles.length, 1);
 });
 
+test("annulée après « Pas possible » : pas d'alerte « Demande annulée » au prestataire qui a refusé", () => {
+  const r = N.aAnnoncer([{ ...base, statut: "annulee", retour: { etat: "refuse", at: "2026-11-01T08:00:00.000Z" }, notifie: { demande: "khalid", annulee: false } }], DEPUIS);
+  assert.deepEqual(r.prestataires, {});
+  assert.equal(r.marques[0].notifie.annulee, true);
+});
+
 test("une réponse du prestataire est annoncée à l'équipe, une fois par réponse", () => {
   const r = { etat: "fait", at: "2026-11-19T10:00:00.000Z", par: "k@x.fr", note: "intérieur aussi" };
   const notifie = { demande: "khalid", annulee: false };
