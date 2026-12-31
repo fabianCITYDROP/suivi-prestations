@@ -841,10 +841,24 @@
   const isAccepted = (d) => d.statut === "confirmee" || d.retour?.etat === "confirme";
   // The provider proposed another date (or said not possible / vehicle absent) and the team has not answered yet:
   // « Accepter » would overwrite that answer, so the card waits for City Drop (Fabian, 2026-12-22).
-  const awaitsTeam = (d) => !!d?.retour && ["autre-date", "refuse", "absent"].includes(d.retour.etat) && !d.retour.vu && !isAccepted(d);
+  const awaitsTeam = (d) => !!d?.retour && ["autre-date", "refuse", "absent"].includes(d.retour.etat) && !d.retour.vu && !isAccepted(d) && !refusalOver(d);
+  // « Pas possible » (Fabian, 2026-12-31): the request leaves the provider's « À valider » at once (no « Accepter » to
+  // tap again), and the team app cancels it. It comes back only if City Drop sends it again: the team's « Replanifier »
+  // clears the refusal, a new City-Drop mail for the same slot revives the cancelled request (refusalOver).
+  // Same for « Véhicule absent » (Fabian, 2026-12-31: « le véhicule est déjà parti… il faut que ça sorte »). Only another
+  // proposed date waits for City Drop.
+  const DROPPING_ANSWERS = ["refuse", "absent"];
+  const drops = (d) => DROPPING_ANSWERS.includes(d?.retour?.etat);
+  const refusalOver = (d) => drops(d) && !!d.retour.applique && d.statut !== "annulee" && (d.updatedAt || "") > (d.retour.at || "");
+  const refusedByProvider = (d) => drops(d) && !refusalOver(d);
+  // The team sends a refused request again (Replanifier: status back from « Annulée », or another day, time or provider):
+  // the old « Pas possible » is dropped, so the provider sees a fresh request to accept.
+  const refusalReplanned = (prev, next) => drops(prev) && next.statut !== "annulee"
+    && (prev.statut === "annulee" || movedFrom(prev, next));
+  const movedFrom = (prev, next) => ["date", "debut", "prestataire"].some((k) => (next[k] || "") !== (prev[k] || ""));
   function providerLists(demandes, todayIso) {
     const mine = demandes.filter(isForProvider);
-    const open = mine.filter((d) => !isDoneByProvider(d));
+    const open = mine.filter((d) => !isDoneByProvider(d) && !refusedByProvider(d));
     const accepted = open.filter(isAccepted);
     return {
       validate: open.filter((d) => !isAccepted(d)).sort(byDateThenTime),
@@ -872,6 +886,7 @@
     if (!r || r.applique) return null;
     if (r.etat === "fait" && d.statut !== "realisee") return "realisee";
     if (r.etat === "confirme" && ["a_envoyer", "envoyee"].includes(d.statut)) return "confirmee";
+    if (DROPPING_ANSWERS.includes(r.etat) && !CLOSED_STATUSES.includes(d.statut)) return "annulee";
     return null;
   }
   // ---------- problems seen on a vehicle (collection "signalements", written by the provider) ----------
@@ -984,7 +999,8 @@
   function answerPatch(d, retour, nowIso) {
     const r = { ...retour, at: nowIso };
     const patch = { retour: r, updatedAt: nowIso };
-    const status = d.statut === "annulee" ? null : statusFromAnswer({ ...d, retour: r });
+    // A refusal is cancelled by the team's app (the provider never writes « Annulée »: the access rules refuse it).
+    const status = d.statut === "annulee" || DROPPING_ANSWERS.includes(r.etat) ? null : statusFromAnswer({ ...d, retour: r });
     if (!status) return patch;
     patch.statut = status;
     if (!d.sentAt) patch.sentAt = nowIso;
@@ -1408,7 +1424,7 @@
     providerFromGarage, mailCompletion, normalizeGarages, garageRuleOf, siteFromGarage, providerSites, garageList, mailMarkers, robotHealth, ROBOT_LATE_MINUTES, ROBOT_QUIET_DAYS,
     HAYON_CYCLE_DAYS, HAYON_LEVELS, isHayon, daysBetween, hayonLevel, hayonDone, hayonAutoClose, confirmsAlone, slotOver, autoConfirms, autoCloses, hayonFollowUp, hayonTooSoon, hayonWarnings, parseHayonList, metabaseHasHayon, metabaseInFleet, hayonsToStart, dateInText,
     HISTORY_FIELDS, changesBetween, answerChanges, historyValue, historyLines, historyWhen,
-    ANSWERS, answerOf, isForProvider, isAccepted, awaitsTeam, isLate, providerLists, providerCounts, answerSummary, statusFromAnswer, answerPatch, unseenAnswers, seenAnswers,
+    ANSWERS, answerOf, isForProvider, isAccepted, awaitsTeam, refusedByProvider, refusalOver, refusalReplanned, isLate, providerLists, providerCounts, answerSummary, statusFromAnswer, answerPatch, unseenAnswers, seenAnswers,
     UNDO_DONE_MINUTES, UNDO_DONE_LABEL, undoDoneLeftMs, canUndoDone, undoDonePatch, undoDoneChanges,
     PROBLEMS, PROBLEM_TEXT_MAX, problemOf, problemSummary, problemReport, MAX_REPORT_PHOTOS, PHOTO_KEEP_DAYS, reportPhotos, photosLabel, MAX_REQUEST_PHOTOS, requestPhotos, photosToErase, PROBLEM_AFTER_DONE_DAYS, canReportAfterDone, openProblems, handledProblems, problemsOfRequest, problemsOfPlate, FIELD_ISSUES, isFieldReport, fieldReport, fieldNoteOf, fieldEditPatch, isWashReport, washFromReport, washOfReport,
     TRASH_DAYS, trashPurgeDate, trashDaysLeft, groupTrash,

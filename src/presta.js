@@ -123,7 +123,7 @@
       undo: { title: "Remettre à faire ?", btn: "Oui, remettre à faire", noteLabel: "Un mot pour l'équipe", ph: "Ex. c'était le véhicule d'à côté" },
       date: { title: "Reporter", btn: "Proposer cette date", noteLabel: "Un mot pour l'équipe", ph: "Ex. complet jeudi matin" },
       absent: { title: "Véhicule absent", btn: "Signaler le véhicule absent", noteLabel: "Un mot pour l'équipe", ph: "Ex. pas sur le parking à 9 h" },
-      refuse: { title: "Pas possible", btn: "Confirmer : pas possible", noteLabel: "Pourquoi ?", ph: "Ex. pièce indisponible" },
+      refuse: { title: "Pas possible", btn: "Envoyer à City Drop", noteLabel: "Pourquoi ?", ph: "Ex. pièce indisponible" },
       problem: { title: "Problème sur le véhicule", btn: "Envoyer à l'équipe" },
     };
     const actOf = () => { const [kind, id] = (state.openForm || "").split(":"); return { kind, d: byId(id) }; };
@@ -217,7 +217,7 @@
     // Réponse déjà envoyée (autre date, pas possible…) : pastille orange en haut de la carte, l'équipe n'a pas encore tranché.
     function askAnswer(d) {
       const r = d.retour;
-      if (!r || ["fait", "confirme", "erreur"].includes(r.etat)) return "";
+      if (!r || ["fait", "confirme", "erreur"].includes(r.etat) || D.refusalOver(d)) return "";
       return `<p class="ask-answer">${icon("clock")}<span><b>${esc(D.answerSummary(r))}</b>${r.vu ? "Vu par l'équipe" : "Envoyé à City Drop"}</span></p>`;
     }
     function validateCard(d) {
@@ -299,7 +299,7 @@
     function validateTab(all) {
       const list = all.filter((d) => d.id !== state.gone);
       if (!list.length) return `<div class="job-empty ask-empty"><span class="svc-tile lg" aria-hidden="true">${self.IssueArt?.art("empty-inbox", "svc-art") || ""}</span><b>Aucune demande à valider</b><span>Les nouvelles demandes de City-Drop arrivent ici.</span></div>`;
-      const waiting = list.filter((d) => d.retour && !["fait", "confirme", "erreur"].includes(d.retour.etat)).length;
+      const waiting = list.filter((d) => d.retour && !["fait", "confirme", "erreur"].includes(d.retour.etat) && !D.refusalOver(d)).length;
       const todo = list.length - waiting;
       const tile = (n, label, cls = "") => `<div class="ask-stat${cls}"><b>${n}</b><span>${label}</span></div>`;
       return `<section class="ask-sum" aria-label="Résumé">
@@ -713,8 +713,8 @@
       if (kind === "undo") { closeSheet(); return undoDone(d, note); }
       closeSheet();
       if (kind === "done") return finishDone(d, { ...withNote, ...(dr.part && D.canBeHalfDone(d) ? { partie: dr.part } : {}) });
-      if (kind === "absent") send(d, { etat: "absent", ...withNote }, "L'équipe est prévenue");
-      else if (kind === "refuse") send(d, { etat: "refuse", ...withNote }, "L'équipe est prévenue");
+      if (kind === "absent") send(d, { etat: "absent", ...withNote }, `${d.plaque || "Véhicule"} retiré de ta liste : City Drop est prévenu`);
+      else if (kind === "refuse") send(d, { etat: "refuse", ...withNote }, `${d.plaque || "Demande"} retirée de ta liste : City Drop est prévenu`);
       else if (kind === "date") send(d, { etat: "autre-date", date: dr.date, ...(dr.time ? { debut: dr.time } : {}), ...withNote }, "Date proposée à l'équipe");
     }
     const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
