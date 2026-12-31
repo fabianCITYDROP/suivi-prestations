@@ -153,7 +153,14 @@
   // « Lavage extérieur » is never asked in the form: it only prices a complete wash done halfway (outside only).
   const WASH_KINDS = [{ id: "complet", label: "Lavage complet" }, { id: "interieur", label: "Lavage intérieur" }, { id: "exterieur", label: "Lavage extérieur", notAsked: true }];
   const ASKED_WASH_KINDS = WASH_KINDS.filter((k) => !k.notAsked);
-  const washKindOf = (d) => WASH_KINDS.find((k) => k.id === d.formule) || WASH_KINDS[0];
+  // A mail request has no `formule`, only its task lines (« Lavage intérieur », 2026-12-31): inside only when every wash line
+  // says inside and none says outside or complete; anything else stays a complete wash. A formule saved by the team always wins.
+  function washInText(text) {
+    const lines = String(text || "").split("+").map(plainText).filter((l) => /lavage|nettoyage/.test(l));
+    if (!lines.length || lines.some((l) => /exter|complet/.test(l))) return "";
+    return lines.every((l) => /interi/.test(l)) ? "interieur" : "";
+  }
+  const washKindOf = (d) => WASH_KINDS.find((k) => k.id === (d.formule || (d.source === "mail" ? washInText(d.tache) : ""))) || WASH_KINDS[0];
   const isWash = (d) => d.service === "lavage";
   // Glass work (Fabian, 2026-12-11: Allo also changes custodes and side windows). Stored as `vitre` (+ `cote` for a custode
   // or a window). No `vitre` = windshield, as before. A request read from a mail has only its task text: the glass and
@@ -1414,7 +1421,7 @@
     lastDay, isMultiDay, isAvailableOn, availabilityLabel,
     plateKey, normalizePlate, platesInText, replyPlates, PLATE_SEARCH_MIN, plateLookup, isFullPlate,
     fleetLabel, fleetIndex, modelKey, uniqueModels, baseModel, fleetBases, fleetVariants, normalizeSites, siteAddress, parseSiteList, mergeSites,
-    serviceOf, GLASS_KINDS, GLASS_SIDES, isGlass, glassKindOf, glassSideOf, glassLabel, glassInText, hasRearCustodes, glassSidesFor, sideInText, WASH_KINDS, ASKED_WASH_KINDS, washKindOf, DONE_PARTS, donePartOf, canBeHalfDone, donePrice, billedPrice, billedLabel, halfPricePatch, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
+    serviceOf, GLASS_KINDS, GLASS_SIDES, isGlass, glassKindOf, glassSideOf, glassLabel, glassInText, hasRearCustodes, glassSidesFor, sideInText, WASH_KINDS, ASKED_WASH_KINDS, washKindOf, washInText, DONE_PARTS, donePartOf, canBeHalfDone, donePrice, billedPrice, billedLabel, halfPricePatch, jobLabel, jobTitle, statusOf, isWindshield, isActive, isOpen, siteOf, vehicleLabel, byStartTime, byDateThenTime,
     groupBy, groupBySite, vehiclesOnDay, missingFields, statusTimestamps,
     requestMessage, duplicatePlates, dayListMessage, verificationMessage, whatsappLink, WHATSAPP_TARGETS, photoSheetLayout, squareSheetOptions,
     monthlyReport, invoiceLines, monthlySummaryMessage, EXPORT_HEADER, exportRow, toTsv, toCsv,

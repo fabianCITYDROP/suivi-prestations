@@ -1198,3 +1198,19 @@ test("requestPhotos: only well-formed entries of the request, none on an old req
   assert.deepEqual(D.requestPhotos({ photos: [{ key: "req_A_1", thumb: "t" }, null, { thumb: "x" }, { key: "" }] }), [{ key: "req_A_1", thumb: "t" }]);
   assert.equal(D.MAX_REQUEST_PHOTOS, 3);
 });
+
+test("a mail asking « Lavage intérieur » only is an inside wash, priced as such (2026-12-31)", () => {
+  const mail = (tache, extra = {}) => ({ source: "mail", service: "lavage", tache, cubage: 12, ...extra });
+  assert.equal(D.washKindOf(mail("Lavage intérieur")).id, "interieur");
+  assert.equal(D.washKindOf(mail("Lavage interieur")).id, "interieur");
+  assert.equal(D.washKindOf(mail("Nettoyage intérieur")).id, "interieur");
+  assert.equal(D.washKindOf(mail("Lavage intérieur + Lavage extérieur")).id, "complet");
+  assert.equal(D.washKindOf(mail("Lavage complet")).id, "complet");
+  assert.equal(D.washKindOf(mail("Lavage extérieur")).id, "complet");
+  assert.equal(D.washKindOf(mail("Lavage")).id, "complet");
+  assert.equal(D.washKindOf(mail("Lavage intérieur", { formule: "complet" })).id, "complet", "the team's choice wins");
+  assert.equal(D.washKindOf({ service: "lavage", tache: "Lavage intérieur" }).id, "complet", "only mails are read");
+  const prices = [{ service: "lavage", formule: "complet", prixHT: 42 }, { service: "lavage", formule: "interieur", prixHT: 25 }];
+  assert.equal(D.priceFor(prices, mail("Lavage intérieur")), 25);
+  assert.equal(D.priceFor(prices, mail("Lavage intérieur + Lavage extérieur")), 42);
+});
